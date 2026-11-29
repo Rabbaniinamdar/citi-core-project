@@ -5,6 +5,7 @@ import com.citicore.transaction.entity.TransactionStatus;
 import com.citicore.transaction.service.TransactionService;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -24,6 +25,7 @@ public class TransactionController {
      * Initiates a fund transfer saga.
      * Returns txnRef immediately — saga runs asynchronously via Kafka.
      */
+    @PreAuthorize("hasRole('CUSTOMER')")
     @PostMapping("/transfer")
     public ResponseEntity<ApiResponse<String>> transfer(
             @RequestHeader("Idempotency-Key") String idempotencyKey,
@@ -39,6 +41,7 @@ public class TransactionController {
      * Polls the current status of a transaction.
      * Client can poll this after receiving txnRef from /transfer.
      */
+    @PreAuthorize("hasRole('CUSTOMER')")
     @GetMapping("/status/{txnRef}")
     public ResponseEntity<ApiResponse<TransactionStatus>> getStatus(
             @PathVariable String txnRef) {
@@ -54,6 +57,7 @@ public class TransactionController {
      * @param page   zero-indexed page number (default 0)
      * @param size   page size (default 10)
      */
+    @PreAuthorize("hasRole('CUSTOMER')")
     @GetMapping("/history")
     public ResponseEntity<PageResponse<TransactionResponse>> history(
             @RequestParam(required = false) String status,
@@ -66,6 +70,7 @@ public class TransactionController {
      * GET /api/v1/transaction/{txnRef}
      * Returns full details of a single transaction by reference.
      */
+    @PreAuthorize("hasRole('CUSTOMER')")
     @GetMapping("/{txnRef}")
     public ResponseEntity<TransactionResponse> getByRef(
             @PathVariable String txnRef) {

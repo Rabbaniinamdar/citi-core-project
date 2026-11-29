@@ -24,7 +24,7 @@ public class SecurityConfig {
 
         http.csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/accounts/**").permitAll()
+                        .requestMatchers("/api/v1/transactions/**").authenticated()
                         .requestMatchers("/h2-console/**").permitAll()  // Public H2 console
                         .requestMatchers("/actuator/**").permitAll() // or authenticated
                         .anyRequest().authenticated()

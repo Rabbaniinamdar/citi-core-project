@@ -15,6 +15,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -81,6 +82,7 @@ public class AccountService {
     // WRITES → PRIMARY DataSource
     // ─────────────────────────────────────────────────────────────────────────
 
+    @PreAuthorize("hasPermission('ACCOUNT', 'CREATE')")
     @Transactional
     public Account createAccount(AccountType type, BigDecimal initialDeposit,
                                  Long userId, String email) {
@@ -134,6 +136,7 @@ public class AccountService {
      * PRIMARY is intentional because balance is financially sensitive
      * and we don't want replica lag to return stale balance.
      */
+    @PreAuthorize("hasPermission('ACCOUNT', 'STATEMENT')")
     @PrimaryRead
     @Transactional(readOnly = true)
     public BigDecimal getBalance(String accNo) {
@@ -155,6 +158,7 @@ public class AccountService {
         return account.getBalance();
     }
 
+    @PreAuthorize("hasPermission('ACCOUNT', 'STATEMENT')")
     @ReadOnly
     @Transactional(readOnly = true)
     public void validateTransfer(String accNo, BigDecimal amount) {
@@ -182,6 +186,7 @@ public class AccountService {
         }
     }
 
+    @PreAuthorize("hasPermission('ACCOUNT', 'READ')")
     @ReadOnly
     @Transactional(readOnly = true)
     public List<Account> getMyAccounts(Long userId) {
@@ -189,6 +194,7 @@ public class AccountService {
         return accountRepository.findByAuthUserId(userId);
     }
 
+    @PreAuthorize("hasPermission('ACCOUNT', 'READ')")
     @ReadOnly
     @Transactional(readOnly = true)
     public Account getDefaultAccount(Long userId) {
@@ -199,6 +205,7 @@ public class AccountService {
                         "No default account found for user: " + userId));
     }
 
+    @PreAuthorize("hasPermission('ACCOUNT', 'STATEMENT')")
     @ReadOnly
     @Transactional(readOnly = true)
     public List<AccountStatement> getMiniStatement(String accNo) {
@@ -207,6 +214,7 @@ public class AccountService {
                 .findTop10ByAccountNumberOrderByCreatedAtDesc(accNo);
     }
 
+    @PreAuthorize("hasPermission('ACCOUNT', 'STATEMENT')")
     @ReadOnly
     @Transactional(readOnly = true)
     public Page<AccountStatement> getStatement(String accNo, int page, int size) {
@@ -220,6 +228,7 @@ public class AccountService {
     // ─────────────────────────────────────────────────────────────────────────
     // PRIVATE HELPERS
     // ─────────────────────────────────────────────────────────────────────────
+    @PreAuthorize("hasPermission('ACCOUNT', 'WITHDRAW')")
     @Transactional
     public void debit(String accNo, BigDecimal amount, String txnRef,
                       Long authUserId, String email) {
@@ -283,6 +292,7 @@ public class AccountService {
      * @param authUserId  Authenticated user ID (sender for saga credits, account holder for deposits)
      * @param email       Empty for saga credits, customer email for deposits
      */
+    @PreAuthorize("hasPermission('ACCOUNT', 'DEPOSIT')")
     @Transactional
     public void credit(String accNo, BigDecimal amount, String txnRef,
                        Long authUserId, String email) {
@@ -340,6 +350,7 @@ public class AccountService {
                 accNo, "account-events-topic");
     }
 
+    @PreAuthorize("hasPermission('ACCOUNT', 'DEPOSIT')")
     @Transactional
     public void deposit(String accNo, BigDecimal amount,
                         String txnRef, Long authUserId, String email) {
@@ -352,6 +363,7 @@ public class AccountService {
         credit(accNo, amount, txnRef, authUserId, email);
     }
 
+    @PreAuthorize("hasPermission('ACCOUNT', 'WITHDRAW')")
     @Transactional
     public void withdraw(String accNo, BigDecimal amount,
                          String txnRef, Long authUserId, String email) {

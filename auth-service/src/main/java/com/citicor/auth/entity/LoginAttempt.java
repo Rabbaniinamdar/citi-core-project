@@ -12,9 +12,6 @@ import java.time.LocalDateTime;
         })
 public class LoginAttempt {
 
-    public static final int MAX_ATTEMPTS = 5;
-    public static final int LOCKOUT_MINUTES = 15;
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -124,9 +121,8 @@ public class LoginAttempt {
     public void incrementFailedCount() {
         this.failedCount++;
         this.lastAttempt = LocalDateTime.now();
-        if (this.failedCount >= MAX_ATTEMPTS) {
-            this.lockedUntil = LocalDateTime.now().plusMinutes(LOCKOUT_MINUTES);
-        }
+        // Lockout threshold and duration are now configurable via AuthService
+        // This method just increments; AuthService checks the threshold and sets lockedUntil
     }
 
     public void resetFailedCount() {

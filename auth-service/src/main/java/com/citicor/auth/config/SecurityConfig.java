@@ -1,8 +1,11 @@
 package com.citicor.auth.config;
 
+import com.citicor.auth.security.CitiCorePermissionEvaluator;
 import com.citicor.auth.security.CustomAuthEntryPoint;
 import com.citicor.auth.security.JwtAuthenticationFilter;
 import org.springframework.context.annotation.*;
+import org.springframework.security.access.expression.method.DefaultMethodSecurityExpressionHandler;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -12,14 +15,18 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @EnableWebSecurity
+@EnableMethodSecurity(prePostEnabled = true)
 @Configuration
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final CustomAuthEntryPoint customAuthEntryPoint;
-    public SecurityConfig(JwtAuthenticationFilter jwtAuthFilter, CustomAuthEntryPoint customAuthEntryPoint) {
+    private final CitiCorePermissionEvaluator permissionEvaluator;
+
+    public SecurityConfig(JwtAuthenticationFilter jwtAuthFilter, CustomAuthEntryPoint customAuthEntryPoint, CitiCorePermissionEvaluator permissionEvaluator) {
         this.jwtAuthFilter = jwtAuthFilter;
         this.customAuthEntryPoint = customAuthEntryPoint;
+        this.permissionEvaluator = permissionEvaluator;
     }
 
     @Bean
@@ -51,5 +58,12 @@ public class SecurityConfig {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();  // Password encoder for user passwords
+    }
+
+    @Bean
+    public DefaultMethodSecurityExpressionHandler methodSecurityExpressionHandler() {
+        DefaultMethodSecurityExpressionHandler handler = new DefaultMethodSecurityExpressionHandler();
+        handler.setPermissionEvaluator(permissionEvaluator);
+        return handler;
     }
 }

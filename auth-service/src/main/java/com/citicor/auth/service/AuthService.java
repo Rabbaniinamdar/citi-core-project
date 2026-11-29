@@ -28,6 +28,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import jakarta.annotation.PostConstruct;
 
 @Service
 public class AuthService {
@@ -41,6 +42,7 @@ public class AuthService {
 
     private final UserRepository userRepo;
     private final RoleRepository roleRepo;
+    private final PermissionRepository permissionRepo;
     private final PasswordEncoder encoder;
     private final JwtUtils jwtUtils;
     private final RefreshTokenRepository refreshTokenRepo;
@@ -51,9 +53,14 @@ public class AuthService {
     private final EmailOtpService emailOtpService;
     private final SecureRandom secureRandom;
 
-    public AuthService(UserRepository userRepo, RoleRepository roleRepo, PasswordEncoder encoder, JwtUtils jwtUtils, RefreshTokenRepository refreshTokenRepo, OtpEventPublisher otpEventPublisher, LoginAttemptRepository loginAttemptRepo, PasswordResetTokenRepository passwordResetTokenRepo, LoginChallengeRepository loginChallengeRepo, EmailOtpService emailOtpService) {
+    // Lockout configuration (from config)
+    private int maxFailedAttempts = 5;
+    private int lockoutDurationMinutes = 15;
+
+    public AuthService(UserRepository userRepo, RoleRepository roleRepo, PermissionRepository permissionRepo, PasswordEncoder encoder, JwtUtils jwtUtils, RefreshTokenRepository refreshTokenRepo, OtpEventPublisher otpEventPublisher, LoginAttemptRepository loginAttemptRepo, PasswordResetTokenRepository passwordResetTokenRepo, LoginChallengeRepository loginChallengeRepo, EmailOtpService emailOtpService) {
         this.userRepo = userRepo;
         this.roleRepo = roleRepo;
+        this.permissionRepo = permissionRepo;
         this.encoder = encoder;
         this.jwtUtils = jwtUtils;
         this.refreshTokenRepo = refreshTokenRepo;
@@ -67,6 +74,149 @@ public class AuthService {
 
     @Value("${jwt.refresh-token-expiration}")
     private long refreshTokenDuration;
+
+    @Value("${citicore.auth.lockout.max-attempts:5}")
+    public void setMaxFailedAttempts(int maxFailedAttempts) {
+        this.maxFailedAttempts = maxFailedAttempts;
+    }
+
+    @Value("${citicore.auth.lockout.duration-minutes:15}")
+    public void setLockoutDurationMinutes(int lockoutDurationMinutes) {
+        this.lockoutDurationMinutes = lockoutDurationMinutes;
+    }
+
+    @PostConstruct
+    public void initDefaultPermissionsAndRoles() {
+        // Initialize default permissions
+        for (Role.Permission perm : Role.Permission.values()) {
+            if (permissionRepo.findByName(perm.getName()).isEmpty()) {
+                permissionRepo.save(new Permission(perm.getName(), "Auto-created: " + perm.getName()));
+            }
+        }
+
+        // Initialize default roles with permissions if they don't exist
+        initDefaultRoles();
+    }
+
+    private void initDefaultRoles() {
+        // ROLE_CUSTOMER
+        createRoleIfNotExists(Role.ROLE_CUSTOMER, Set.of(
+            Role.Permission.CUSTOMER_PROFILE_READ,
+            Role.Permission.CUSTOMER_PROFILE_WRITE,
+            Role.Permission.KYC_DOCUMENT_UPLOAD,
+            Role.Permission.KYC_DOCUMENT_READ,
+            Role.Permission.ACCOUNT_CREATE,
+            Role.Permission.ACCOUNT_READ,
+            Role.Permission.ACCOUNT_DEPOSIT,
+            Role.Permission.ACCOUNT_WITHDRAW,
+            Role.Permission.ACCOUNT_TRANSFER,
+            Role.Permission.ACCOUNT_STATEMENT,
+            Role.Permission.ACCOUNT_CLOSE,
+            Role.Permission.TRANSFER_INITIATE,
+            Role.Permission.TRANSFER_HISTORY
+        ));
+
+        // ROLE_KYC_OFFICER
+        createRoleIfNotExists(Role.ROLE_KYC_OFFICER, Set.of(
+            Role.Permission.CUSTOMER_PROFILE_READ,
+            Role.Permission.KYC_DOCUMENT_READ,
+            Role.Permission.KYC_CASE_REVIEW,
+            Role.Permission.KYC_CASE_RECOMMEND,
+            Role.Permission.KYC_CASE_REQUEST_INFO
+        ));
+
+        // ROLE_KYC_MANAGER
+        createRoleIfNotExists(Role.ROLE_KYC_MANAGER, Set.of(
+            Role.Permission.CUSTOMER_PROFILE_READ,
+            Role.Permission.CUSTOMER_PROFILE_READ_ALL,
+            Role.Permission.KYC_DOCUMENT_READ,
+            Role.Permission.KYC_CASE_ASSIGN,
+            Role.Permission.KYC_CASE_REVIEW,
+            Role.Permission.KYC_CASE_RECOMMEND,
+            Role.Permission.KYC_CASE_REQUEST_INFO,
+            Role.Permission.KYC_CASE_APPROVE,
+            Role.Permission.KYC_CASE_REJECT,
+            Role.Permission.KYC_CASE_RETURN,
+            Role.Permission.KYC_CASE_ESCALATE,
+            Role.Permission.KYC_AUDIT_READ
+        ));
+
+        // ROLE_SUPPORT_AGENT
+        createRoleIfNotExists(Role.ROLE_SUPPORT_AGENT, Set.of(
+            Role.Permission.CUSTOMER_PROFILE_READ,
+            Role.Permission.CUSTOMER_PROFILE_READ_ALL,
+            Role.Permission.KYC_DOCUMENT_READ
+        ));
+
+        // ROLE_OPERATIONS_OFFICER
+        createRoleIfNotExists(Role.ROLE_OPERATIONS_OFFICER, Set.of(
+            Role.Permission.CUSTOMER_PROFILE_READ,
+            Role.Permission.CUSTOMER_PROFILE_READ_ALL,
+            Role.Permission.KYC_DOCUMENT_READ,
+            Role.Permission.ACCOUNT_CREATE,
+            Role.Permission.ACCOUNT_READ,
+            Role.Permission.ACCOUNT_DEPOSIT,
+            Role.Permission.TRANSFER_MONITOR
+        ));
+
+        // ROLE_COMPLIANCE_OFFICER
+        createRoleIfNotExists(Role.ROLE_COMPLIANCE_OFFICER, Set.of(
+            Role.Permission.CUSTOMER_PROFILE_READ,
+            Role.Permission.CUSTOMER_PROFILE_READ_ALL,
+            Role.Permission.KYC_DOCUMENT_READ,
+            Role.Permission.KYC_AUDIT_READ,
+            Role.Permission.TRANSFER_MONITOR,
+            Role.Permission.AUDIT_TRAIL_READ
+        ));
+
+        // ROLE_ADMIN
+        createRoleIfNotExists(Role.ROLE_ADMIN, Set.of(
+            Role.Permission.CUSTOMER_PROFILE_READ,
+            Role.Permission.CUSTOMER_PROFILE_WRITE,
+            Role.Permission.CUSTOMER_PROFILE_READ_ALL,
+            Role.Permission.KYC_DOCUMENT_READ,
+            Role.Permission.KYC_CASE_ASSIGN,
+            Role.Permission.KYC_CASE_REVIEW,
+            Role.Permission.KYC_CASE_REQUEST_INFO,
+            Role.Permission.KYC_CASE_APPROVE,
+            Role.Permission.KYC_CASE_REJECT,
+            Role.Permission.KYC_CASE_RETURN,
+            Role.Permission.KYC_CASE_ESCALATE,
+            Role.Permission.KYC_AUDIT_READ,
+            Role.Permission.ACCOUNT_CREATE,
+            Role.Permission.ACCOUNT_READ,
+            Role.Permission.ACCOUNT_DEPOSIT,
+            Role.Permission.ACCOUNT_WITHDRAW,
+            Role.Permission.ACCOUNT_TRANSFER,
+            Role.Permission.ACCOUNT_STATEMENT,
+            Role.Permission.ACCOUNT_CLOSE,
+            Role.Permission.TRANSFER_INITIATE,
+            Role.Permission.TRANSFER_HISTORY,
+            Role.Permission.TRANSFER_MONITOR,
+            Role.Permission.ADMIN_USER_MANAGE,
+            Role.Permission.ADMIN_ROLE_ASSIGN,
+            Role.Permission.ADMIN_CONFIG_MANAGE,
+            Role.Permission.AUDIT_TRAIL_READ
+        ));
+
+        // ROLE_SERVICE - minimal permissions for service-to-service
+        createRoleIfNotExists(Role.ROLE_SERVICE, Set.of(
+            Role.Permission.SERVICE_INTERNAL
+        ));
+    }
+
+    private void createRoleIfNotExists(String roleName, Set<Role.Permission> permissions) {
+        if (roleRepo.findByName(roleName).isEmpty()) {
+            Role role = new Role();
+            role.setName(roleName);
+            Set<Permission> permissionEntities = permissions.stream()
+                .map(p -> permissionRepo.findByName(p.getName()).orElseThrow())
+                .collect(Collectors.toSet());
+            role.setPermissions(permissionEntities);
+            roleRepo.save(role);
+            log.info("Created role {} with {} permissions", roleName, permissions.size());
+        }
+    }
 
 //    public void register(RegisterRequest req) {
 //        User user = new User();
@@ -140,7 +290,7 @@ public class AuthService {
         if (attempt.isLocked()) {
             log.warn("Login attempt for locked account: {}", email);
             throw new AuthException(
-                    "Account temporarily locked. Try again in " + LoginAttempt.LOCKOUT_MINUTES + " minutes.",
+                    "Account temporarily locked. Try again in " + lockoutDurationMinutes + " minutes.",
                     HttpStatus.TOO_MANY_REQUESTS
             );
         }
@@ -161,6 +311,10 @@ public class AuthService {
         if (!encoder.matches(req.getPassword(), user.getPassword())) {
             // Record failed attempt
             attempt.incrementFailedCount();
+            // Check if lockout threshold reached
+            if (attempt.getFailedCount() >= maxFailedAttempts) {
+                attempt.setLockedUntil(LocalDateTime.now().plusMinutes(lockoutDurationMinutes));
+            }
             loginAttemptRepo.save(attempt);
 
             // Generic error message - no account enumeration

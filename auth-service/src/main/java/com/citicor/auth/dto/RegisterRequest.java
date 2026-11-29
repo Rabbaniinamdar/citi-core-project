@@ -1,5 +1,6 @@
 package com.citicor.auth.dto;
 
+import com.citicor.auth.validator.StrongPassword;
 import jakarta.validation.constraints.*;
 
 public class RegisterRequest {
@@ -15,6 +16,7 @@ public class RegisterRequest {
             regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@$!%*?&]).+$",
             message = "Password must contain at least 1 uppercase, 1 lowercase, 1 number, and 1 special character"
     )
+    @StrongPassword(minScore = 3)
     private String password;
 
     public RegisterRequest(String email, String password) {
