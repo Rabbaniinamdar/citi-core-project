@@ -69,12 +69,14 @@ public class CreditConsumer {
                 + " | amount=" + event.getAmount());
 
         try {
+            // Pass fromAccount for proper journal entry posting
             accountService.credit(
                     event.getToAccount(),
                     event.getAmount(),
                     event.getTxnRef() + "_CREDIT",  // unique txnRef for idempotency
                     event.getAuthUserId(),
-                    ""
+                    "",
+                    event.getFromAccount()
             );
 
             System.out.println("✅ [CREDIT SUCCESS] txnRef=" + event.getTxnRef());

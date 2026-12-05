@@ -82,6 +82,16 @@ public class DebitConsumer {
                     ""
             );
 
+            // Post transfer debit stage journal entry
+            // DR: 2000-{fromAcc} Customer Deposits | CR: 2900 Internal Transfer Clearing
+            accountService.postTransferDebitJournal(
+                    event.getFromAccount(),
+                    event.getToAccount(),
+                    event.getAmount(),
+                    event.getTxnRef() + "_DEBIT",
+                    event.getAuthUserId()
+            );
+
             System.out.println("✅ [DEBIT SUCCESS] txnRef=" + event.getTxnRef());
 
             // ── Success → save DebitSuccessEvent to outbox ────────────────────

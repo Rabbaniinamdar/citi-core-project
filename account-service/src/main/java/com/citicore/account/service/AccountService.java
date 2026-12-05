@@ -1,5 +1,6 @@
 package com.citicore.account.service;
 
+import com.citicore.account.client.LedgerClient;
 import com.citicore.account.config.PrimaryRead;
 import com.citicore.account.config.ReadOnly;
 import com.citicore.account.entity.*;
@@ -7,6 +8,8 @@ import com.citicore.account.exception.*;
 import com.citicore.account.repository.*;
 import com.citicore.events.account.AccountEvent;
 import com.citicore.events.account.AccountEventType;
+import com.citicore.ledger.dto.JournalEntryRequest;
+import com.citicore.ledger.dto.JournalLineRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,10 +23,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 /**
  * AccountService — updated with read/write routing.
@@ -56,6 +61,7 @@ public class AccountService {
     private final RedisTemplate<String, Object> redisTemplate;
     private final AccountOutboxRepository     accountOutboxRepository;
     private final ObjectMapper                objectMapper;
+    private final LedgerClient                ledgerClient;
 
     @Value("${citicore.account.min-savings-balance}")
     private BigDecimal minSavings;
@@ -69,13 +75,15 @@ public class AccountService {
             AccountNumberGenerator numberGenerator,
             RedisTemplate<String, Object> redisTemplate,
             AccountOutboxRepository accountOutboxRepository,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            LedgerClient ledgerClient) {
         this.accountRepository      = accountRepository;
         this.statementRepository    = statementRepository;
         this.numberGenerator        = numberGenerator;
         this.redisTemplate          = redisTemplate;
         this.accountOutboxRepository = accountOutboxRepository;
         this.objectMapper           = objectMapper;
+        this.ledgerClient           = ledgerClient;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -114,6 +122,11 @@ public class AccountService {
                 .balanceAfterTxn(initialDeposit)
                 .description("Account Opening Deposit")
                 .build());
+
+        // Post initial funding journal entry if initial deposit > 0
+        if (initialDeposit != null && initialDeposit.compareTo(BigDecimal.ZERO) > 0) {
+            postInitialFundingJournal(accNo, initialDeposit, openingTxnRef, userId);
+        }
 
         saveToOutbox(new AccountEvent(
                         AccountEventType.ACCOUNT_CREATED, accNo, email, initialDeposit, null),
@@ -269,6 +282,9 @@ public class AccountService {
                 .description("Debit Transaction")
                 .build());
 
+        // Post withdrawal journal entry (cash withdrawal)
+        postWithdrawalJournal(accNo, amount, txnRef, authUserId);
+
         saveToOutbox(new AccountEvent(
                         AccountEventType.ACCOUNT_DEBITED, accNo, email, amount, txnRef),
                 accNo, "account-events-topic");
@@ -296,6 +312,22 @@ public class AccountService {
     @Transactional
     public void credit(String accNo, BigDecimal amount, String txnRef,
                        Long authUserId, String email) {
+        credit(accNo, amount, txnRef, authUserId, email, null);
+    }
+
+    /**
+     * Credit an account with the given amount, with optional fromAccount for saga transfers.
+     *
+     * @param accNo       Account number to credit
+     * @param amount      Amount to credit
+     * @param txnRef      Unique transaction reference for idempotency
+     * @param authUserId  Authenticated user ID (sender for saga credits, account holder for deposits)
+     * @param email       Empty for saga credits, customer email for deposits
+     * @param fromAccount Source account for transfer credit (required for saga credits)
+     */
+    @Transactional
+    public void credit(String accNo, BigDecimal amount, String txnRef,
+                       Long authUserId, String email, String fromAccount) {
         validateAmount(amount);
 
         if (statementRepository.existsByTxnRef(txnRef)) {
@@ -321,12 +353,11 @@ public class AccountService {
         } else if (isSagaCredit) {
             // Saga credit: authUserId is the SENDER's ID (who initiated the transfer)
             // No ownership check needed - saga already validated the sender's balance
-            log.debug("[CREDIT] Saga credit for txnRef={}, senderId={}, receiverAcc={}",
-                    txnRef, authUserId, accNo);
+            log.debug("[CREDIT] Saga credit for txnRef={}, senderId={}, receiverAcc={}, fromAccount={}",
+                    txnRef, authUserId, accNo, fromAccount);
         } else {
             // Admin/operational credit - would require additional role checks
             log.warn("[CREDIT] Admin/operational credit for accNo={}, authUserId={}", accNo, authUserId);
-            // TODO: Add role-based authorization for admin credits
         }
 
         BigDecimal newBalance = account.getBalance().add(amount);
@@ -345,9 +376,35 @@ public class AccountService {
                 .description(isCustomerDeposit ? "Deposit" : "Credit Received")
                 .build());
 
+        // Post appropriate journal entry based on credit type
+        if (isCustomerDeposit) {
+            postDepositJournal(accNo, amount, txnRef, authUserId);
+        } else if (isSagaCredit) {
+            // For saga credits, use the provided fromAccount
+            String sourceAccount = fromAccount != null ? fromAccount : extractFromAccount(txnRef);
+            postTransferCreditJournal(sourceAccount, accNo, amount, txnRef, authUserId);
+        } else {
+            // Admin/operational credit - post as generic deposit
+            postDepositJournal(accNo, amount, txnRef, authUserId);
+        }
+
         saveToOutbox(new AccountEvent(
                         AccountEventType.ACCOUNT_CREDITED, accNo, email, amount, txnRef),
                 accNo, "account-events-topic");
+    }
+
+    /**
+     * Extract the fromAccount from a saga credit txnRef.
+     * The txnRef pattern for saga credits is typically TXN_{uuid}_CREDIT
+     * We need to look up the original transaction to find the fromAccount.
+     * For now, we'll use a simple extraction; in production this would query the transaction service.
+     */
+    private String extractFromAccount(String txnRef) {
+        // Try to extract from the txnRef pattern
+        // Pattern: TXN_{uuid}_CREDIT or similar
+        // For now, return a placeholder - actual implementation would query transaction service
+        // This is a simplification; in production we'd have the fromAccount passed in
+        return "UNKNOWN";
     }
 
     @PreAuthorize("hasPermission('ACCOUNT', 'DEPOSIT')")
@@ -455,5 +512,194 @@ public class AccountService {
         } catch (JsonProcessingException e) {
             throw new RuntimeException("Failed to serialize outbox event", e);
         }
+    }
+
+    // ─── LEDGER INTEGRATION ───
+
+    /**
+     * Post a journal entry to the ledger service.
+     * This is called after successful account balance changes.
+     */
+    void postJournalEntry(String txnRef, String postingIdentity, String eventType,
+                                  List<JournalLineRequest> lines, String description,
+                                  String correlationId, Long authUserId) {
+        try {
+            JournalEntryRequest request = JournalEntryRequest.builder()
+                    .txnRef(txnRef)
+                    .postingIdentity(postingIdentity)
+                    .eventType(eventType)
+                    .accountingDate(LocalDate.now())
+                    .currency("INR")
+                    .description(description)
+                    .correlationId(correlationId)
+                    .sourceService("account-service")
+                    .lines(lines)
+                    .build();
+
+            ledgerClient.postJournalEntry(request);
+            log.info("Journal entry posted to ledger: txnRef={}, postingIdentity={}", txnRef, postingIdentity);
+        } catch (Exception e) {
+            log.error("Failed to post journal entry to ledger: txnRef={}, error={}", txnRef, e.getMessage(), e);
+            throw new RuntimeException("Ledger posting failed: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Post initial funding journal entry (cash deposit).
+     * DR: 1000 Cash | CR: 2000-{accNo} Customer Deposits
+     */
+    public void postInitialFundingJournal(String accNo, BigDecimal amount, String txnRef, Long authUserId) {
+        List<JournalLineRequest> lines = List.of(
+                JournalLineRequest.builder()
+                        .accountCode("1000")
+                        .direction(JournalLineRequest.JournalLineDirection.DEBIT)
+                        .amount(amount)
+                        .customerAccountNumber(accNo)
+                        .description("Cash received for account opening")
+                        .build(),
+                JournalLineRequest.builder()
+                        .accountCode("2000-" + accNo)
+                        .direction(JournalLineRequest.JournalLineDirection.CREDIT)
+                        .amount(amount)
+                        .customerAccountNumber(accNo)
+                        .description("Customer deposit liability created")
+                        .build()
+        );
+
+        postJournalEntry(txnRef, txnRef + "_FUND", "DEPOSIT", lines,
+                "Initial account funding for " + accNo, txnRef, authUserId);
+    }
+
+    /**
+     * Post customer deposit journal entry (cash).
+     * DR: 1000 Cash | CR: 2000-{accNo} Customer Deposits
+     */
+    public void postDepositJournal(String accNo, BigDecimal amount, String txnRef, Long authUserId) {
+        List<JournalLineRequest> lines = List.of(
+                JournalLineRequest.builder()
+                        .accountCode("1000")
+                        .direction(JournalLineRequest.JournalLineDirection.DEBIT)
+                        .amount(amount)
+                        .customerAccountNumber(accNo)
+                        .description("Cash deposit received")
+                        .build(),
+                JournalLineRequest.builder()
+                        .accountCode("2000-" + accNo)
+                        .direction(JournalLineRequest.JournalLineDirection.CREDIT)
+                        .amount(amount)
+                        .customerAccountNumber(accNo)
+                        .description("Customer deposit liability increased")
+                        .build()
+        );
+
+        postJournalEntry(txnRef, txnRef + "_DEPOSIT", "DEPOSIT", lines,
+                "Customer cash deposit for " + accNo, txnRef, authUserId);
+    }
+
+    /**
+     * Post withdrawal journal entry (cash).
+     * DR: 2000-{accNo} Customer Deposits | CR: 1000 Cash
+     */
+    public void postWithdrawalJournal(String accNo, BigDecimal amount, String txnRef, Long authUserId) {
+        List<JournalLineRequest> lines = List.of(
+                JournalLineRequest.builder()
+                        .accountCode("2000-" + accNo)
+                        .direction(JournalLineRequest.JournalLineDirection.DEBIT)
+                        .amount(amount)
+                        .customerAccountNumber(accNo)
+                        .description("Customer withdrawal - liability reduced")
+                        .build(),
+                JournalLineRequest.builder()
+                        .accountCode("1000")
+                        .direction(JournalLineRequest.JournalLineDirection.CREDIT)
+                        .amount(amount)
+                        .customerAccountNumber(accNo)
+                        .description("Cash paid out")
+                        .build()
+        );
+
+        postJournalEntry(txnRef, txnRef + "_WITHDRAWAL", "WITHDRAWAL", lines,
+                "Customer cash withdrawal for " + accNo, txnRef, authUserId);
+    }
+
+    /**
+     * Post transfer debit stage journal entry (saga step 1).
+     * DR: 2000-{fromAcc} Customer Deposits | CR: 2900 Internal Transfer Clearing
+     */
+    public void postTransferDebitJournal(String fromAcc, String toAcc, BigDecimal amount,
+                                           String txnRef, Long authUserId) {
+        List<JournalLineRequest> lines = List.of(
+                JournalLineRequest.builder()
+                        .accountCode("2000-" + fromAcc)
+                        .direction(JournalLineRequest.JournalLineDirection.DEBIT)
+                        .amount(amount)
+                        .customerAccountNumber(fromAcc)
+                        .description("Transfer debit - source liability reduced")
+                        .build(),
+                JournalLineRequest.builder()
+                        .accountCode("2900")
+                        .direction(JournalLineRequest.JournalLineDirection.CREDIT)
+                        .amount(amount)
+                        .customerAccountNumber(fromAcc)
+                        .description("Transfer clearing - funds held for credit to " + toAcc)
+                        .build()
+        );
+
+        postJournalEntry(txnRef, txnRef + "_DEBIT", "TRANSFER_DEBIT", lines,
+                "Transfer debit from " + fromAcc + " to " + toAcc, txnRef, authUserId);
+    }
+
+    /**
+     * Post transfer credit stage journal entry (saga step 2).
+     * DR: 2900 Internal Transfer Clearing | CR: 2000-{toAcc} Customer Deposits
+     */
+    public void postTransferCreditJournal(String fromAcc, String toAcc, BigDecimal amount,
+                                            String txnRef, Long authUserId) {
+        List<JournalLineRequest> lines = List.of(
+                JournalLineRequest.builder()
+                        .accountCode("2900")
+                        .direction(JournalLineRequest.JournalLineDirection.DEBIT)
+                        .amount(amount)
+                        .customerAccountNumber(toAcc)
+                        .description("Transfer clearing - funds released for " + toAcc)
+                        .build(),
+                JournalLineRequest.builder()
+                        .accountCode("2000-" + toAcc)
+                        .direction(JournalLineRequest.JournalLineDirection.CREDIT)
+                        .amount(amount)
+                        .customerAccountNumber(toAcc)
+                        .description("Transfer credit - destination liability increased")
+                        .build()
+        );
+
+        postJournalEntry(txnRef, txnRef + "_CREDIT", "TRANSFER_CREDIT", lines,
+                "Transfer credit from " + fromAcc + " to " + toAcc, txnRef, authUserId);
+    }
+
+    /**
+     * Post transfer reversal journal entry (compensation).
+     * DR: 2900 Internal Transfer Clearing | CR: 2000-{fromAcc} Customer Deposits
+     */
+    public void postTransferReversalJournal(String fromAcc, String toAcc, BigDecimal amount,
+                                              String txnRef, Long authUserId) {
+        List<JournalLineRequest> lines = List.of(
+                JournalLineRequest.builder()
+                        .accountCode("2900")
+                        .direction(JournalLineRequest.JournalLineDirection.DEBIT)
+                        .amount(amount)
+                        .customerAccountNumber(fromAcc)
+                        .description("Transfer reversal - clearing reduced")
+                        .build(),
+                JournalLineRequest.builder()
+                        .accountCode("2000-" + fromAcc)
+                        .direction(JournalLineRequest.JournalLineDirection.CREDIT)
+                        .amount(amount)
+                        .customerAccountNumber(fromAcc)
+                        .description("Transfer reversal - source liability restored")
+                        .build()
+        );
+
+        postJournalEntry(txnRef, txnRef + "_REVERSAL", "REVERSAL", lines,
+                "Transfer reversal for failed credit: " + fromAcc + " to " + toAcc, txnRef, authUserId);
     }
 }

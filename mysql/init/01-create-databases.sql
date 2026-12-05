@@ -5,3 +5,5 @@ CREATE DATABASE IF NOT EXISTS citicore_userdb;
 CREATE DATABASE IF NOT EXISTS citicore_account;
 
 CREATE DATABASE IF NOT EXISTS citicore_transactiondb;
+
+CREATE DATABASE IF NOT EXISTS citicore_ledgerdb;

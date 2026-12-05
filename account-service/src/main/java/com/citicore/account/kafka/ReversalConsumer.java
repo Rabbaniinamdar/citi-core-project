@@ -83,6 +83,16 @@ public class ReversalConsumer {
                     ""
             );
 
+            // Post transfer reversal journal entry (compensation)
+            // DR: 2900 Internal Transfer Clearing | CR: 2000-{fromAcc} Customer Deposits
+            accountService.postTransferReversalJournal(
+                    event.getFromAccount(),
+                    event.getToAccount(),
+                    event.getAmount(),
+                    event.getTxnRef() + "_REVERSAL",
+                    event.getAuthUserId()
+            );
+
             System.out.println("✅ [REVERSAL SUCCESS] txnRef=" + event.getTxnRef());
 
             // ── Success → publish reversal-success-topic via outbox ───────────
