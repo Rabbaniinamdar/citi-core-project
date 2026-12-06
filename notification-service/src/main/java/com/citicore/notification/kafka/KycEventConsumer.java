@@ -27,7 +27,7 @@ public class KycEventConsumer {
      */
     @KafkaListener(
             topics = "kyc-topic",
-            groupId = "notification-group"
+            groupId = "notification-kyc-group"
     )
     public void handleKyc(String payload, Acknowledgment ack) {
 

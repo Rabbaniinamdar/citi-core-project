@@ -1,4 +1,3 @@
-
 package com.citicore.account.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -13,6 +12,7 @@ public class ApiResponse<T> {
     private final String errorCode;
     private final T data;
     private final LocalDateTime timestamp;
+    private final String correlationId;
 
     public ApiResponse(boolean success, String message, String errorCode, T data) {
         this.success = success;
@@ -20,6 +20,16 @@ public class ApiResponse<T> {
         this.errorCode = errorCode;
         this.data = data;
         this.timestamp = LocalDateTime.now();
+        this.correlationId = null;
+    }
+
+    public ApiResponse(boolean success, String message, String errorCode, T data, String correlationId) {
+        this.success = success;
+        this.message = message;
+        this.errorCode = errorCode;
+        this.data = data;
+        this.timestamp = LocalDateTime.now();
+        this.correlationId = correlationId;
     }
 
     // ✅ STATIC METHODS
@@ -29,6 +39,10 @@ public class ApiResponse<T> {
 
     public static <T> ApiResponse<T> failure(String code, String message) {
         return new ApiResponse<>(false, message, code, null);
+    }
+
+    public static <T> ApiResponse<T> failure(String code, String message, String correlationId) {
+        return new ApiResponse<>(false, message, code, null, correlationId);
     }
 
     // ✅ GETTERS (VERY IMPORTANT)
@@ -51,5 +65,8 @@ public class ApiResponse<T> {
     public LocalDateTime getTimestamp() {
         return timestamp;
     }
-}
 
+    public String getCorrelationId() {
+        return correlationId;
+    }
+}

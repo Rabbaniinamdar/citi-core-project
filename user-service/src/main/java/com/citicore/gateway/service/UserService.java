@@ -15,14 +15,17 @@ public class UserService {
 
     private final UserProfileRepository  userProfileRepository;
     private final KycDocumentRepository  kycDocumentRepository;
+    private final BeneficiaryRepository  beneficiaryRepository;
     private final KafkaProducerService   kafkaProducerService;
 
     public UserService(
             UserProfileRepository userProfileRepository,
             KycDocumentRepository kycDocumentRepository,
+            BeneficiaryRepository beneficiaryRepository,
             KafkaProducerService kafkaProducerService) {
         this.userProfileRepository = userProfileRepository;
         this.kycDocumentRepository = kycDocumentRepository;
+        this.beneficiaryRepository = beneficiaryRepository;
         this.kafkaProducerService  = kafkaProducerService;
     }
 
@@ -272,5 +275,14 @@ public class UserService {
      */
     public List<UserProfile> getUsersByKycStatus(KycStatus status) {
         return userProfileRepository.findByKycStatus(status);
+    }
+
+    /**
+     * Checks if a user has a verified beneficiary with the given account number and IFSC.
+     * Called by transaction-service via Feign before initiating internal transfers.
+     */
+    public boolean hasVerifiedBeneficiary(Long authUserId, String accountNumber, String ifscCode) {
+        return beneficiaryRepository.existsByAuthUserIdAndAccountNumberAndIfscCodeAndActiveTrueAndVerificationStatus(
+                authUserId, accountNumber, ifscCode.toUpperCase(), Beneficiary.VerificationStatus.VERIFIED);
     }
 }

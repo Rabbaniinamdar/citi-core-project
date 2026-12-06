@@ -31,7 +31,7 @@ public class OtpEventConsumer {
      */
     @KafkaListener(
             topics = "otp-topic",
-            groupId = "notification-group"
+            groupId = "notification-otp-group"
     )
     public void handleOtp(String payload, Acknowledgment ack) {
 

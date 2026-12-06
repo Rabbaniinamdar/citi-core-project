@@ -12,6 +12,8 @@ import com.citicore.ledger.dto.JournalEntryRequest;
 import com.citicore.ledger.dto.JournalLineRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -230,7 +232,18 @@ public class AccountService {
     @PreAuthorize("hasPermission('ACCOUNT', 'STATEMENT')")
     @ReadOnly
     @Transactional(readOnly = true)
-    public Page<AccountStatement> getStatement(String accNo, int page, int size) {
+    public Page<AccountStatement> getStatement(String accNo,
+            @Min(value = 0, message = "Page number must be >= 0") int page,
+            @Min(value = 1, message = "Page size must be >= 1")
+            @Max(value = 100, message = "Page size must not exceed 100") int size) {
+
+        if (page < 0) {
+            throw new IllegalArgumentException("Page number must be >= 0");
+        }
+        if (size < 1 || size > 100) {
+            throw new IllegalArgumentException("Page size must be between 1 and 100");
+        }
+
         System.out.println("📖 [REPLICA READ] getStatement acc=" + accNo
                 + " page=" + page);
         return statementRepository

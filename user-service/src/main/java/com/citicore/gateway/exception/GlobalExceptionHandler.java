@@ -1,23 +1,30 @@
-
 package com.citicore.gateway.exception;
 
+import com.citicore.gateway.dto.ApiResponse;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.validation.FieldError;
+
 import java.util.*;
+import java.util.UUID;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
     @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<Map<String, Object>> handleConstraintViolation(
+    public ResponseEntity<ApiResponse<?>> handleConstraintViolation(
             ConstraintViolationException ex) {
 
-        Map<String, Object> response = new HashMap<>();
+        String correlationId = UUID.randomUUID().toString().substring(0, 8);
+
         List<String> errors = new ArrayList<>();
 
         for (ConstraintViolation<?> violation : ex.getConstraintViolations()) {
@@ -25,61 +32,85 @@ public class GlobalExceptionHandler {
                     violation.getPropertyPath() + " : " + violation.getMessage()
             );
         }
-        response.put("status", HttpStatus.BAD_REQUEST.value());
-        response.put("errors", errors);
 
-        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
-    }
-    @ExceptionHandler(ResourceNotFoundException.class)
-    public ResponseEntity<?> handleNotFound(ResourceNotFoundException ex) {
-        return ResponseEntity.status(404).body(ex.getMessage());
-    }
+        log.warn("Validation error [correlationId={}]: {}", correlationId, errors);
 
-    @ExceptionHandler(UserServiceException.class)
-    public ResponseEntity<?> handleBusiness(UserServiceException ex) {
-        return ResponseEntity.badRequest().body(ex.getMessage());
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.failure("VALIDATION_ERROR", "Invalid request data", correlationId));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, Object>> handleMethodArgumentNotValid(
+    public ResponseEntity<ApiResponse<?>> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex) {
 
-        Map<String, Object> response = new HashMap<>();
+        String correlationId = UUID.randomUUID().toString().substring(0, 8);
+
         List<String> errors = new ArrayList<>();
 
         for (FieldError error : ex.getBindingResult().getFieldErrors()) {
             errors.add(error.getField() + " : " + error.getDefaultMessage());
         }
 
-        response.put("status", HttpStatus.BAD_REQUEST.value());
-        response.put("errors", errors);
+        log.warn("Validation error [correlationId={}]: {}", correlationId, errors);
 
-        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.failure("VALIDATION_ERROR", "Invalid request data", correlationId));
+    }
+
+    @ExceptionHandler(BeneficiaryNotFoundException.class)
+    public ResponseEntity<ApiResponse<?>> handleBeneficiaryNotFound(
+            BeneficiaryNotFoundException ex) {
+
+        String correlationId = UUID.randomUUID().toString().substring(0, 8);
+        log.warn("Beneficiary not found [correlationId={}]: {}", correlationId, ex.getMessage());
+
+        return buildError("BENEFICIARY_NOT_FOUND", "Beneficiary not found", HttpStatus.NOT_FOUND, correlationId);
+    }
+
+    @ExceptionHandler(DuplicateBeneficiaryException.class)
+    public ResponseEntity<ApiResponse<?>> handleDuplicateBeneficiary(
+            DuplicateBeneficiaryException ex) {
+
+        String correlationId = UUID.randomUUID().toString().substring(0, 8);
+        log.warn("Duplicate beneficiary [correlationId={}]: {}", correlationId, ex.getMessage());
+
+        return buildError("DUPLICATE_BENEFICIARY", "Beneficiary already exists", HttpStatus.BAD_REQUEST, correlationId);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiResponse<?>> handleIllegalArg(
+            IllegalArgumentException ex) {
+
+        String correlationId = UUID.randomUUID().toString().substring(0, 8);
+        log.warn("Illegal argument [correlationId={}]: {}", correlationId, ex.getMessage());
+
+        return buildError("INVALID_ARGUMENT", ex.getMessage(), HttpStatus.BAD_REQUEST, correlationId);
     }
 
     @ExceptionHandler(RuntimeException.class)
-    public ResponseEntity<Map<String, Object>> handleRuntimeException(RuntimeException ex) {
+    public ResponseEntity<ApiResponse<?>> handleRuntimeException(RuntimeException ex) {
 
-        Map<String, Object> response = new HashMap<>();
-        response.put("status", HttpStatus.BAD_REQUEST.value());
-        response.put("message", ex.getMessage());
+        String correlationId = UUID.randomUUID().toString().substring(0, 8);
+        log.warn("Runtime exception [correlationId={}]: {}", correlationId, ex.getMessage());
 
-        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+        return buildError("BAD_REQUEST", ex.getMessage(), HttpStatus.BAD_REQUEST, correlationId);
     }
 
-
-
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<String> handleIllegalArg(IllegalArgumentException ex) {
-        return new ResponseEntity<>(ex.getMessage(), HttpStatus.BAD_REQUEST);
-    }
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String, Object>> handleGeneric(Exception ex) {
-        Map<String, Object> response = new HashMap<>();
-        response.put("status", HttpStatus.INTERNAL_SERVER_ERROR.value());
-        response.put("message", ex.getMessage());
+    public ResponseEntity<ApiResponse<?>> handleGeneric(Exception ex) {
 
-        return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
+        String correlationId = UUID.randomUUID().toString().substring(0, 8);
+        log.error("Internal server error [correlationId={}]: {}", correlationId, ex.getMessage(), ex);
+
+        return buildError("INTERNAL_SERVER_ERROR", "Something went wrong", HttpStatus.INTERNAL_SERVER_ERROR, correlationId);
     }
 
+    private ResponseEntity<ApiResponse<?>> buildError(
+            String code, String message, HttpStatus status, String correlationId) {
+
+        return new ResponseEntity<>(
+                ApiResponse.failure(code, message, correlationId),
+                status
+        );
+    }
 }

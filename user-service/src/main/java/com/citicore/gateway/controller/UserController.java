@@ -99,6 +99,23 @@ public class UserController {
     }
 
     /**
+     * GET /api/v1/user/beneficiaries/verified/{userId}
+     * Returns true if the user has a verified beneficiary with the given account number and IFSC.
+     *
+     * Called internally by transaction-service via Feign (UserClient)
+     * before initiating a transfer to an internal beneficiary.
+     *
+     * NOT a user-facing endpoint — used for service-to-service communication.
+     */
+    @GetMapping("/beneficiaries/verified/{userId}")
+    public ResponseEntity<Boolean> hasVerifiedBeneficiary(
+            @PathVariable Long userId,
+            @RequestParam String accountNumber,
+            @RequestParam String ifscCode) {
+        return ResponseEntity.ok(userService.hasVerifiedBeneficiary(userId, accountNumber, ifscCode));
+    }
+
+    /**
      * GET /api/v1/user/kyc-status
      * Returns the full KYC status enum for the authenticated user.
      * Used by the frontend to show the correct KYC state in the UI.

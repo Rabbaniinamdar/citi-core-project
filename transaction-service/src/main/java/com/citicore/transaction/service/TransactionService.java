@@ -13,6 +13,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.FeignException;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -203,7 +205,17 @@ public class TransactionService {
      * Bug fix: null-check on status BEFORE calling TransactionStatus.valueOf()
      * — the original code called valueOf(null) first, always throwing IllegalArgumentException.
      */
-    public PageResponse<TransactionResponse> getHistory(String status, int page, int size) {
+    public PageResponse<TransactionResponse> getHistory(String status,
+            @Min(value = 0, message = "Page number must be >= 0") int page,
+            @Min(value = 1, message = "Page size must be >= 1")
+            @Max(value = 100, message = "Page size must not exceed 100") int size) {
+
+        if (page < 0) {
+            throw new IllegalArgumentException("Page number must be >= 0");
+        }
+        if (size < 1 || size > 100) {
+            throw new IllegalArgumentException("Page size must be between 1 and 100");
+        }
 
         AuthUser authUser = getAuthUser();
         PageRequest pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());

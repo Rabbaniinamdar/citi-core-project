@@ -83,18 +83,40 @@ This roadmap prioritizes all identified issues from the architecture, bug, secur
 
 ### Sprint 3 (Week 7-8): Transaction Management & Beneficiaries
 
-| Task ID | Issue | Source | Description | Owner | Done Criteria |
-|---------|-------|--------|-------------|-------|---------------|
-| P2-01 | BUG-005 | Bug Audit | Add @Positive validation on TransactionRequest.amount | Backend Lead | Negative amounts rejected at DTO level |
-| P2-02 | BUG-018 | Bug Audit | Add toAccount validation in transfer initiation | Backend Lead | Feign call to verify beneficiary exists |
-| P2-03 | BUG-023 | Bug Audit | Generic error messages for client, detailed server logs | Backend Lead | GlobalExceptionHandler updated |
-| P2-04 | GAP-D-01 | Banking Gap | Implement Beneficiary entity (nickname, account, IFSC, verified) | Backend Lead | Entity, repo, CRUD endpoints |
-| P2-05 | GAP-D-02 | Banking Gap | Implement penny drop verification (₹1 transfer) | Backend Lead | Beneficiary verification workflow |
-| P2-06 | GAP-D-03 | Banking Gap | Add beneficiary limits (daily/monthly per user) | Backend Lead | Config + validation |
-| P2-07 | BUG-006 | Bug Audit | Fix Kafka consumer group IDs (unique per topic) | Backend Lead | All consumers have distinct group IDs |
-| P2-08 | BUG-007 | Bug Audit | Configure DLQ with retry/backoff for all consumers | Backend Lead | Exponential backoff, max 3 retries |
-| P2-09 | SEC-022 | Security | Add @Positive, @DecimalMin, @Digits on amount fields | Backend Lead | All amount DTOs validated |
-| P2-10 | SEC-023 | Security | Add @Max(100) on pagination size parameters | Backend Lead | All pagination endpoints limited |
+| Task ID | Issue | Source | Description | Owner | Done Criteria | Status |
+|---------|-------|--------|-------------|-------|---------------|--------|
+| P2-01 | BUG-005 | Bug Audit | Add @Positive validation on TransactionRequest.amount | Backend Lead | Negative amounts rejected at DTO level | ✅ **COMPLETE** |
+| P2-02 | BUG-018 | Bug Audit | Add toAccount validation in transfer initiation | Backend Lead | Feign call to verify beneficiary exists | ✅ **COMPLETE** |
+| P2-03 | BUG-023 | Bug Audit | Generic error messages for client, detailed server logs | Backend Lead | GlobalExceptionHandler updated | ✅ **COMPLETE** |
+| P2-04 | GAP-D-01 | Banking Gap | Implement Beneficiary entity (nickname, account, IFSC, verified) | Backend Lead | Entity, repo, CRUD endpoints | ✅ **COMPLETE** |
+| P2-05 | GAP-D-02 | Banking Gap | Implement penny drop verification (₹1 transfer) | Backend Lead | Beneficiary verification workflow | ✅ **COMPLETE** |
+| P2-06 | GAP-D-03 | Banking Gap | Add beneficiary limits (daily/monthly per user) | Backend Lead | Config + validation | ✅ **COMPLETE** |
+| P2-07 | BUG-006 | Bug Audit | Fix Kafka consumer group IDs (unique per topic) | Backend Lead | All consumers have distinct group IDs | ✅ **COMPLETE** |
+| P2-08 | BUG-007 | Bug Audit | Configure DLQ with retry/backoff for all consumers | Backend Lead | Exponential backoff, max 3 retries | ✅ **COMPLETE** |
+| P2-09 | SEC-022 | Security | Add @Positive, @DecimalMin, @Digits on amount fields | Backend Lead | All amount DTOs validated | ✅ **COMPLETE** |
+| P2-10 | SEC-023 | Security | Add @Max(100) on pagination size parameters | Backend Lead | All pagination endpoints limited | ✅ **COMPLETE** |
+
+---
+
+### Sprint 3 Actual Completion Summary
+
+**✅ COMPLETED (10/10 tasks = 100%)**
+
+| Task | Verification Evidence |
+|------|----------------------|
+| **P2-01/P2-09: Monetary Amount Validation** | `@Positive`, `@DecimalMin("0.01")`, `@Digits(integer=15,fraction=2)` added to `TransactionRequest`, `BalanceUpdateRequest`, `DepositRequest`, `WithdrawRequest`, `DepositWithdrawRequest`, `CreateAccountRequest`, `JournalLineRequest` across all services |
+| **P2-02: Destination Account Validation** | `UserClient` Feign interface with `hasVerifiedBeneficiary()` endpoint; `UserController` `/beneficiaries/verified/{userId}` endpoint; `UserService.hasVerifiedBeneficiary()` checks verified status |
+| **P2-03: Secure Exception Handling** | GlobalExceptionHandlers updated in transaction-service, account-service, user-service with correlation IDs, safe client messages, detailed masked server logs |
+| **P2-04: Beneficiary Management** | `Beneficiary` entity with verification lifecycle (PENDING→IN_PROGRESS→VERIFIED/FAILED); `BeneficiaryRepository` with ownership queries; `BeneficiaryService` CRUD + limits; `BeneficiaryController` secured endpoints; Flyway V4 migration |
+| **P2-05: Penny Drop Verification** | `BeneficiaryVerificationProvider` interface; `MockBeneficiaryVerificationProvider` (@Profile("local")) with deterministic scenarios (0001=success, 0002=invalid account, 0003=invalid IFSC, 0004=name mismatch, 0005=timeout, 0006=unavailable); `ProductionBeneficiaryVerificationProvider` placeholder; `BeneficiaryVerificationService` with endpoints `/verify`, `/verify-name`, `/verification-status` |
+| **P2-06: Daily/Monthly Limits** | `BeneficiaryLimitService` with atomic DB count queries; limits configurable via `citicore.beneficiary.limits.*` in config-repo; daily-additions=5, monthly-additions=20, daily-verifications=10, max-per-user=50; concurrency-safe with `BeneficiaryLimitExceededException` |
+| **P2-07: Kafka Consumer Groups** | Removed default `groupId` from consumer factories; `notification-service` split into logical groups (`notification-transaction-success-group`, `notification-transaction-failed-group`, `notification-reversal-group`, `notification-kyc-group`, `notification-account-group`, `notification-otp-group`); `account-service` and `user-service` removed hardcoded group IDs |
+| **P2-08: Kafka Retry & DLQ** | Verified: `DefaultErrorHandler` with `DeadLetterPublishingRecoverer` + `ExponentialBackOff` (2s/4s/8s, max 3 attempts); DLT topics auto-created; DLQ consumers persist to `dead_letter_events` (account/transaction) or log (notification); replay endpoints exist |
+| **P2-10: Pagination Validation** | `@Min(0)` page, `@Min(1) @Max(100)` size on `TransactionService.getHistory()`, `AccountService.getStatement()`, `BeneficiaryController.getBeneficiariesPaged()` |
+
+**Build Verification**: All 5 services compile and install successfully (`mvn clean install -DskipTests` - BUILD SUCCESS)
+
+---
 
 ### Sprint 4 (Week 9-10): Account Lifecycle & Statements
 

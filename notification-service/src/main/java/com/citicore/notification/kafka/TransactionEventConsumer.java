@@ -28,7 +28,7 @@ public class TransactionEventConsumer {
      */
     @KafkaListener(
             topics = "credit-success-topic",
-            groupId = "notification-group"
+            groupId = "notification-transaction-success-group"
     )
     public void handleTransactionSuccess(String payload, Acknowledgment ack) {
 
@@ -71,7 +71,7 @@ public class TransactionEventConsumer {
      */
     @KafkaListener(
             topics = "credit-failed-topic",
-            groupId = "notification-group"
+            groupId = "notification-transaction-failed-group"
     )
     public void handleTransactionFailed(String payload, Acknowledgment ack) {
 
@@ -113,7 +113,7 @@ public class TransactionEventConsumer {
      */
     @KafkaListener(
             topics = "reversal-success-topic",
-            groupId = "notification-group"
+            groupId = "notification-reversal-group"
     )
     public void handleReversalSuccess(String payload, Acknowledgment ack) {
 

@@ -33,7 +33,7 @@ public class AccountEventConsumer {
      */
     @KafkaListener(
             topics = "account-events-topic",
-            groupId = "notification-group"
+            groupId = "notification-account-group"
     )
     public void consume(String payload, Acknowledgment ack) {
 
