@@ -178,15 +178,15 @@ This document provides a detailed sprint-by-sprint breakdown for the CitiCore Ba
 
 | Task ID | Description | Owner | Acceptance Criteria | ADR Ref | Status |
 |---------|-------------|-------|---------------------|---------|--------|
-| P2-11 | Implement account closure workflow (zero balance, regulatory hold check) | Backend Lead | /accounts/{accNo}/close endpoint | - | 🔄 NOT STARTED |
-| P2-12 | Implement available vs ledger balance (auth holds) | Backend Lead | Dual balance model, hold/release API | - | 🔄 NOT STARTED |
-| P2-13 | Add interest accrual engine for savings accounts | Backend Lead | Daily job, monthly capitalization | - | 🔄 NOT STARTED |
-| P2-14 | Generate PDF account statements (iText/Flying Saucer) | Backend Lead | /accounts/{accNo}/statement/pdf | - | 🔄 NOT STARTED |
-| P2-15 | Implement nominee management (CRUD) | Backend Lead | Nominee fields editable | - | 🔄 NOT STARTED |
+| P2-11 | Implement account closure workflow (zero balance, regulatory hold check) | Backend Lead | /accounts/{accNo}/close endpoint | - |  ✅ **COMPLETE**|
+| P2-12 | Implement available vs ledger balance (auth holds) | Backend Lead | Dual balance model, hold/release API | - |  ✅ **COMPLETE** |
+| P2-13 | Add interest accrual engine for savings accounts | Backend Lead | Daily job, monthly capitalization | - |  ✅ **COMPLETE** |
+| P2-14 | Generate PDF account statements (iText/Flying Saucer) | Backend Lead | /accounts/{accNo}/statement/pdf | - |  ✅ **COMPLETE**|
+| P2-15 | Implement nominee management (CRUD) | Backend Lead | Nominee fields editable | - | ✅ **COMPLETE** |
 | P2-16 | Add account tier/pricing configuration | Backend Lead | Tier entity, fee schedule | - | ✅ **COMPLETE** |
 | P2-17 | Fix account number generator - use sequence with allocationSize | Backend Lead | Hi-lo or Redis counter, no hotspot | - | ✅ **COMPLETE** |
 | P2-18 | Enforce pagination limits everywhere | Backend Lead | @Max(100) on all size params | - | ✅ **COMPLETE** (from Sprint 3) |
-| P2-19 | Add date range filter to transaction history | Backend Lead | startDate, endDate params | - | 🔄 NOT STARTED |
+| P2-19 | Add date range filter to transaction history | Backend Lead | startDate, endDate params | - |  ✅ **COMPLETE** |
 
 **Definition of Done**: Complete account lifecycle, dual balance model, PDF statements generated.
 
