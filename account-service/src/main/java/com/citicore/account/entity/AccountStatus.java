@@ -1,8 +1,8 @@
-
 package com.citicore.account.entity;
 
 public enum AccountStatus {
     ACTIVE,
     CLOSED,
-    FROZEN
+    FROZEN,
+    CLOSURE_PENDING
 }

@@ -2,12 +2,16 @@ package com.citicore.account.controller;
 
 import com.citicore.account.dto.AccountResponse;
 import com.citicore.account.dto.ApiResponse;
+import com.citicore.account.dto.CloseAccountRequest;
 import com.citicore.account.dto.CreateAccountRequest;
 import com.citicore.account.dto.DepositWithdrawRequest;
 import com.citicore.account.entity.Account;
 import com.citicore.account.entity.AccountStatement;
 import com.citicore.account.entity.AuthUser;
 import com.citicore.account.service.AccountService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -15,6 +19,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -152,18 +157,53 @@ public class AccountController {
         return ResponseEntity.ok(ApiResponse.success("Mini statement fetched", statements));
     }
     /**
-     * GET /api/v1/account/statement/{accNo}?page=0&size=10
-     * Returns paginated full statement for the given account.
+     * GET /api/v1/account/statement/{accNo}?page=0&size=10&startDate=2024-01-01&endDate=2024-12-31
+     * Returns paginated full statement for the given account with optional date range filtering.
      */
     @PreAuthorize("hasRole('CUSTOMER')")
     @GetMapping("/statement/{accNo}")
     public ResponseEntity<ApiResponse<Page<AccountStatement>>> getStatement(
             @PathVariable String accNo,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size,
+            @RequestParam(required = false) LocalDate startDate,
+            @RequestParam(required = false) LocalDate endDate) {
         AuthUser authUser = getAuthUser();
-        Page<AccountStatement> statement = accountService.getStatement(accNo, page, size, authUser.getId());
+        Page<AccountStatement> statement = accountService.getStatement(accNo, page, size, startDate, endDate, authUser.getId());
         return ResponseEntity.ok(ApiResponse.success("Statement fetched", statement));
+    }
+
+    /**
+     * POST /api/v1/accounts/{accNo}/close
+     * Close an account with all financial and regulatory checks.
+     *
+     * Pre-conditions:
+     * - Account must be owned by the authenticated user
+     * - Ledger balance must be zero
+     * - Available balance must be zero (no active holds)
+     * - No active authorization holds
+     * - No regulatory or legal holds
+     */
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @PostMapping("/{accNo}/close")
+    public ResponseEntity<ApiResponse<String>> closeAccount(
+            @PathVariable String accNo,
+            @Valid @RequestBody CloseAccountRequest request) {
+        AuthUser authUser = getAuthUser();
+        accountService.closeAccount(accNo, request, authUser.getId());
+        return ResponseEntity.ok(ApiResponse.success("Account closed successfully", accNo));
+    }
+
+    /**
+     * GET /api/v1/accounts/{accNo}/available-balance
+     * Returns the available balance (ledger balance - active holds) for the given account.
+     */
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @GetMapping("/{accNo}/available-balance")
+    public ResponseEntity<ApiResponse<BigDecimal>> getAvailableBalance(@PathVariable String accNo) {
+        AuthUser authUser = getAuthUser();
+        BigDecimal availableBalance = accountService.getAvailableBalance(accNo, authUser.getId());
+        return ResponseEntity.ok(ApiResponse.success("Available balance fetched", availableBalance));
     }
     // ─────────────────────────────────────────────────────────────────────────────
 

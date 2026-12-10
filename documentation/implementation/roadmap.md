@@ -120,19 +120,33 @@ This roadmap prioritizes all identified issues from the architecture, bug, secur
 
 ### Sprint 4 (Week 9-10): Account Lifecycle & Statements
 
-| Task ID | Issue | Source | Description | Owner | Done Criteria |
-|---------|-------|--------|-------------|-------|---------------|
-| P2-11 | GAP-C-01 | Banking Gap | Implement account closure workflow (zero balance, regulatory hold check) | Backend Lead | /accounts/{accNo}/close endpoint |
-| P2-12 | GAP-C-02 | Banking Gap | Implement available vs ledger balance (auth holds) | Backend Lead | Dual balance model, hold/release API |
-| P2-13 | GAP-C-03 | Banking Gap | Add interest accrual engine for savings accounts | Backend Lead | Daily job, monthly capitalization |
-| P2-14 | GAP-C-04 | Banking Gap | Generate PDF account statements (iText/Flying Saucer) | Backend Lead | /accounts/{accNo}/statement/pdf |
-| P2-15 | GAP-C-05 | Banking Gap | Implement nominee management (CRUD) | Backend Lead | Nominee fields editable |
-| P2-16 | GAP-C-06 | Banking Gap | Add account tier/pricing configuration | Backend Lead | Tier entity, fee schedule |
-| P2-17 | BUG-021 | Bug Audit | Fix account number generator - use sequence with allocationSize | Backend Lead | Hi-lo or Redis counter, no hotspot |
-| P2-18 | BUG-036 | Bug Audit | Enforce pagination limits everywhere | Backend Lead | @Max(100) on all size params |
-| P2-19 | BUG-037 | Bug Audit | Add date range filter to transaction history | Backend Lead | startDate, endDate params |
+| Task ID | Issue | Source | Description | Owner | Done Criteria | Status |
+|---------|-------|--------|-------------|-------|---------------|--------|
+| P2-11 | GAP-C-01 | Banking Gap | Implement account closure workflow (zero balance, regulatory hold check) | Backend Lead | /accounts/{accNo}/close endpoint | 🔄 NOT STARTED |
+| P2-12 | GAP-C-02 | Banking Gap | Implement available vs ledger balance (auth holds) | Backend Lead | Dual balance model, hold/release API | 🔄 NOT STARTED |
+| P2-13 | GAP-C-03 | Banking Gap | Add interest accrual engine for savings accounts | Backend Lead | Daily job, monthly capitalization | 🔄 NOT STARTED |
+| P2-14 | GAP-C-04 | Banking Gap | Generate PDF account statements (iText/Flying Saucer) | Backend Lead | /accounts/{accNo}/statement/pdf | 🔄 NOT STARTED |
+| P2-15 | GAP-C-05 | Banking Gap | Implement nominee management (CRUD) | Backend Lead | Nominee fields editable | 🔄 NOT STARTED |
+| P2-16 | GAP-C-06 | Banking Gap | Add account tier/pricing configuration | Backend Lead | Tier entity, fee schedule | ✅ **COMPLETE** |
+| P2-17 | BUG-021 | Bug Audit | Fix account number generator - use sequence with allocationSize | Backend Lead | Hi-lo or Redis counter, no hotspot | ✅ **COMPLETE** |
+| P2-18 | BUG-036 | Bug Audit | Enforce pagination limits everywhere | Backend Lead | @Max(100) on all size params | ✅ **COMPLETE** |
+| P2-19 | BUG-037 | Bug Audit | Add date range filter to transaction history | Backend Lead | startDate, endDate params | 🔄 NOT STARTED |
 
 **Deliverable:** Complete account lifecycle, beneficiary management, dual balance, PDF statements.
+
+---
+
+### Sprint 4 Partial Completion Summary
+
+**✅ COMPLETED (3/9 tasks = 33%)**
+
+| Task | Verification Evidence |
+|------|----------------------|
+| **P2-16: Account Tier & Pricing** | `AccountTier` and `FeeSchedule` entities with effective-dated configuration; `AccountTierService` CRUD + fee calculation; `AccountTierController` secured endpoints; Flyway V5 migration for tier tables; validation for overlapping date ranges; fee calculation with FIXED/PERCENTAGE/FIXED_PLUS_PERCENTAGE types |
+| **P2-17: Account Number Generation** | Redis + Database hybrid approach; Redis counter for performance with database fallback; concurrent allocation safety with retries; database unique constraint as final safeguard; PROPAGATION_REQUIRES_NEW for isolation; database initialization sync |
+| **P2-18: Pagination Limits** | `@Min(0)` page, `@Min(1) @Max(100)` size on `TransactionService.getHistory()`, `AccountService.getStatement()`, `BeneficiaryController.getBeneficiariesPaged()` (completed in Sprint 3) |
+
+**Build Verification**: All 5 services compile and install successfully (`mvn clean install -DskipTests` - BUILD SUCCESS)
 
 ---
 

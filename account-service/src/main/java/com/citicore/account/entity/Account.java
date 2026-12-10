@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
                 @Index(name = "idx_accounts_number", columnList = "accountNumber")
         })
 @org.hibernate.annotations.Check(name = "chk_balance_non_negative", constraints = "balance >= 0")
+@org.hibernate.annotations.Check(name = "chk_available_balance_non_negative", constraints = "available_balance >= 0")
 public class Account {
 
     public Account() {
@@ -34,6 +35,9 @@ public class Account {
     @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal balance;
 
+    @Column(name = "available_balance", nullable = false, precision = 15, scale = 2)
+    private BigDecimal availableBalance;
+
     @Enumerated(EnumType.STRING)
     private AccountStatus status;
 
@@ -53,6 +57,10 @@ public class Account {
             this.balance = BigDecimal.ZERO;
         }
 
+        if (this.availableBalance == null) {
+            this.availableBalance = BigDecimal.ZERO;
+        }
+
         if (this.status == null) {
             this.status = AccountStatus.ACTIVE;
         }
@@ -69,6 +77,7 @@ public class Account {
         this.authUserId = builder.authUserId;
         this.accountType = builder.accountType;
         this.balance = builder.balance;
+        this.availableBalance = builder.availableBalance;
         this.status = builder.status;
         this.nomineeName = builder.nomineeName;
         this.isDefault=builder.isDefault;
@@ -80,6 +89,7 @@ public class Account {
         private Long authUserId;
         private AccountType accountType;
         private BigDecimal balance;
+        private BigDecimal availableBalance;
         private AccountStatus status;
         private String nomineeName;
         private Boolean isFdAutoRenew;
@@ -102,6 +112,11 @@ public class Account {
 
         public Builder balance(BigDecimal balance) {
             this.balance = balance;
+            return this;
+        }
+
+        public Builder availableBalance(BigDecimal availableBalance) {
+            this.availableBalance = availableBalance;
             return this;
         }
 
@@ -168,6 +183,14 @@ public class Account {
 
     public void setBalance(BigDecimal balance) {
         this.balance = balance;
+    }
+
+    public BigDecimal getAvailableBalance() {
+        return availableBalance;
+    }
+
+    public void setAvailableBalance(BigDecimal availableBalance) {
+        this.availableBalance = availableBalance;
     }
 
     public AccountStatus getStatus() {

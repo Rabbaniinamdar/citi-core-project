@@ -1,6 +1,7 @@
 package com.citicore.account.repository;
 
 import com.citicore.account.entity.Account;
+import com.citicore.account.entity.AccountStatus;
 import com.citicore.account.entity.AccountType;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -21,6 +22,8 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     boolean existsByAuthUserIdAndAccountType(Long authUserId, AccountType accountType);
 
+    List<Account> findByAccountTypeAndStatus(AccountType accountType, AccountStatus status);
+
     /**
      * Acquires a pessimistic write lock (SELECT ... FOR UPDATE) on the account row.
      *
@@ -39,4 +42,9 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     Optional<Account> findByAccountNumberWithLock(@Param("accNo") String accNo);
 
     boolean existsByAccountNumberAndAuthUserId(String accNo, Long authUserId);
+
+    boolean existsByAccountNumberAndUserId(
+            String accountNumber,
+            Long userId
+    );      
 }
