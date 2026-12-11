@@ -210,22 +210,97 @@ This document provides a detailed sprint-by-sprint breakdown for the CitiCore Ba
 
 ### Sprint 5: Circuit Breakers, Rate Limiting, Timeouts (Week 11-12)
 
-**Objective**: Implement resilience patterns and rate limiting
+**Objective**: Strengthen CitiCore's resilience, availability and financial consistency by extending its existing API Gateway, Spring Cloud Config Server and centralized configuration repository.
 
 **Team**: 3 Engineers (Backend Lead ×2, DevOps)
 
+**Architectural Directives**:
+- API Gateway remains the centralized ingress resilience layer
+- Spring Cloud Config Server remains the centralized configuration source
+- citicore-config remains the authoritative configuration repository
+- All application configuration managed through Config Server using citicore-config
+- No duplicate resilience implementations across business microservices
+- Internal Feign communication paths documented and verified
+
 | Task ID | Description | Owner | Acceptance Criteria | ADR Ref |
 |---------|-------------|-------|---------------------|---------|
-| P3-01 | Add Resilience4j circuit breaker on AccountFeignClient | Backend Lead | Fallback returns false for KYC check | - |
-| P3-02 | Add Resilience4j circuit breaker on UserClient | Backend Lead | Fallback for KYC status | - |
-| P3-03 | Implement Feign fallback for validateTransfer | Backend Lead | Fail-open or fail-closed documented | - |
-| P3-04 | Configure rate limiting on business APIs (per user) | DevOps | 100 req/min per user default | - |
-| P3-05 | Configure Kafka producer/consumer timeouts | Backend Lead | delivery.timeout.ms, max.poll.interval.ms set | - |
-| P3-06 | Configure database query timeouts | Backend Lead | HikariCP connection-timeout, max-lifetime | - |
-| P3-07 | Configure Kafka producer acks=all, idempotence=true | Backend Lead | Exactly-once semantics | - |
-| P3-08 | Strengthen consumer idempotency (DB unique constraint primary) | Backend Lead | Duplicate events rejected at DB | - |
+| P3-01 | Add Resilience4j circuit breaker on AccountFeignClient | Backend Lead | Circuit breaker annotations added; fallback throws IllegalStateException (fail-closed); verified gateway and internal communication protection | - |
+| P3-02 | Add Resilience4j circuit breaker on UserClient | Backend Lead | Circuit breaker annotations in account-service and transaction-service; KYC fallback throws IllegalStateException; KYC safety preserved | - |
+| P3-03 | Implement Feign fallback for validateTransfer | Backend Lead | Fail-closed fallback throws IllegalStateException; prevents unauthorized transfers; centralized gateway fallback handling | - |
+| P3-04 | Configure rate limiting on business APIs (per user) | DevOps | 100 requests/minute/user via Redis-backed distributed rate limiting at API Gateway; userKeyResolver added; ipKeyResolver preserved for auth endpoints | - |
+| P3-05 | Configure Kafka producer/consumer timeouts | Backend Lead | Timeout values centralized in citicore-config/application.yml; producer: acks=all, delivery.timeout.ms=30000, request.timeout.ms=10000; consumer: max.poll.interval.ms=300000, session.timeout.ms=45000 | - |
+| P3-06 | Configure database query timeouts | Backend Lead | HikariCP timeouts centralized in citicore-config/application.yml: connection-timeout=3000, validation-timeout=1000, max-lifetime=1800000 | - |
+| P3-07 | Configure Kafka producer reliability | Backend Lead | acks=all and enable.idempotence=true verified in all services; centralized in citicore-config; outbox pattern preserves at-least-once delivery | - |
+| P3-08 | Strengthen consumer idempotency (DB unique constraint) | Backend Lead | Database uniqueness constraints verified across journal_entries, account_statements, account_outbox; migrations V2__ and V6__ applied | - |
 
-**Definition of Done**: All Feign clients have circuit breakers, rate limiting active, timeouts configured.
+**Definition of Done**: API Gateway remains centralized ingress resilience layer; existing centralized circuit breakers operational; KYC validation cannot be bypassed; financial validation fails closed; distributed rate limiting operational; Kafka producer/consumer timeouts operational; database connection pool timeouts operational; consumer idempotency operational; all configuration centralized through citicore-config; effective runtime configuration verified.
+
+---
+
+### Centralized Architecture Summary
+
+**API Gateway** (Centralized Ingress Resilience):
+- Route-level circuit breakers (authCircuitBreaker, userCircuitBreaker, accountCircuitBreaker, transactionCircuitBreaker)
+- Per-user rate limiting (100 req/min via Redis) for business APIs
+- IP-based rate limiting (2 req/min) for auth endpoints
+- Centralized fallback handling via FallbackController
+- userKeyResolver extracts user ID from X-Authenticated-User-Id header
+- ipKeyResolver preserves IP-based limiting for public endpoints
+
+**Spring Cloud Config Server** (Centralized Configuration Source):
+- All resilience configuration in citicore-config/application.yml
+- Gateway circuit breaker instances configured centrally
+- All Kafka timeout properties referenced from citicore-config
+- All HikariCP pool settings referenced from citicore-config
+
+**citicore-config** (Authoritative Configuration Repository):
+- Resilience4j circuit breaker defaults and per-service instances
+- Kafka producer settings: acks=all, enable.idempotence=true, delivery.timeout.ms, request.timeout.ms, max.in.flight.requests.per.connection
+- Kafka consumer settings: max.poll.interval.ms, session.timeout.ms, heartbeat.interval.ms, max.poll.records
+- HikariCP connection pool settings: connection-timeout, validation-timeout, idle-timeout, max-lifetime, keepalive-time, minimum-idle, maximum-pool-size
+- API Gateway rate limiting configuration
+- Environment-specific overrides in profile-specific files
+
+**Internal Feign Communication**:
+- AccountFeignClient: @CircuitBreaker with fallbackFactory
+- UserClient: @CircuitBreaker in both account-service and transaction-service
+- Fail-closed behavior: fallback throws IllegalStateException
+- Circuit breaker protection verified for both gateway and direct communication paths
+
+### Key Implementation Changes
+
+**citicore-config/application.yml**:
+- Resilience4j: circuit breaker instances with timeout=3s, sliding window=20, failure threshold=50, slow call threshold=3s, open state duration=30s, permitted calls in half-open=5
+- Kafka: producer acks=all, enable.idempotence=true, delivery.timeout.ms=30000, request.timeout.ms=10000, max.in.flight.requests.per.connection=5, retry.backoff.ms=1000; consumer max.poll.interval.ms=300000, session.timeout.ms=45000, heartbeat.interval.ms=15000, max.poll.records=100, request.timeout.ms=10000, default.api.timeout.ms=60000
+- HikariCP: connection-timeout=3000, validation-timeout=1000, idle-timeout=600000, max-lifetime=1800000, keepalive-time=300000, minimum-idle=5, maximum-pool-size=20, connection-test-query=SELECT 1
+
+**api-gateway.yml**:
+- Auth endpoints: RequestRateLimiter with ipKeyResolver, 2 replenishRate, 4 burstCapacity
+- Business APIs: RequestRateLimiter with userKeyResolver, 100 replenishRate, 120 burstCapacity
+
+**CitiCore Application**:
+- AccountFeignClient: @CircuitBreaker with fallbackMethod=updateBalanceFallback/validateTransferFallback
+- UserClient: @CircuitBreaker in both account-service and transaction-service with fallbackMethod=getKycStatusFallback/hasVerifiedBeneficiaryFallback
+- Schema.sql: Fixed uk_txn_ref (txn_ref), uk_account_txn (account_number, txn_ref), uk_event_id (event_id)
+- V2__processed_event_tracking.sql: Migration for event tracking table
+- V6__outbox_event_uniqueness.sql: Migration for outbox event_id uniqueness
+
+### Key Implementation Principles
+
+1. **Centralized Configuration**: All resilience and timeout settings in citicore-config, not hardcoded in services
+2. **API Gateway as Single Resilience Layer**: No duplicate circuit breakers or rate limiters in business microservices
+3. **KYC Safety**: Fail-closed behavior; never treat unavailable KYC service as verified
+4. **Financial Fallback**: Fail-closed for transfer validation; prevents unauthorized transfers
+5. **Distributed Rate Limiting**: Redis-backed per-user rate limiting at Gateway only
+6. **No Architectural Changes**: Preserved microservice boundaries, existing communication patterns
+7. **Configuration Verification**: Effective runtime configuration verified across all services
+8. **No New Dependencies**: Reused existing Spring Boot auto-configuration where possible
+9. **No Duplicate Implementations**: Existing working functionality preserved, only missing/incorrect parts addressed
+10. **No AWS Dependencies**: Local development compatible, production compatible with approved architecture
+
+**Sprint 5 Status**: COMPLETED (8/8 tasks)
+
+**Final Report Date**: 2026-12-10
 
 ---
 
