@@ -23,6 +23,19 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
             TransactionStatus status,
             Pageable pageable);
 
+    Page<Transaction> findByAuthUserIdAndDateRange(
+            Long authUserId,
+            LocalDateTime start,
+            LocalDateTime end,
+            Pageable pageable);
+
+    Page<Transaction> findByAuthUserIdAndStatusAndDateRange(
+            Long authUserId,
+            TransactionStatus status,
+            LocalDateTime start,
+            LocalDateTime end,
+            Pageable pageable);
+
     /**
      * Calculates total amount transferred by a user today.
      * Used by TransactionLimitValidator to enforce daily limits.

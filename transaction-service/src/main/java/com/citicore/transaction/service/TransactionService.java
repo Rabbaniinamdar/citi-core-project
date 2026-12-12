@@ -208,7 +208,8 @@ public class TransactionService {
     public PageResponse<TransactionResponse> getHistory(String status,
             @Min(value = 0, message = "Page number must be >= 0") int page,
             @Min(value = 1, message = "Page size must be >= 1")
-            @Max(value = 100, message = "Page size must not exceed 100") int size) {
+            @Max(value = 100, message = "Page size must not exceed 100") int size,
+            LocalDate startDate, LocalDate endDate) {
 
         if (page < 0) {
             throw new IllegalArgumentException("Page number must be >= 0");
@@ -216,13 +217,32 @@ public class TransactionService {
         if (size < 1 || size > 100) {
             throw new IllegalArgumentException("Page size must be between 1 and 100");
         }
+        if ((startDate == null) != (endDate == null)) {
+            throw new IllegalArgumentException("Both start date and end date must be provided");
+        }
+        if (startDate != null && endDate.isBefore(startDate)) {
+            throw new IllegalArgumentException("End date cannot be before start date");
+        }
 
         AuthUser authUser = getAuthUser();
         PageRequest pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
 
         Page<Transaction> txns;
 
-        if (status != null && !status.isBlank()) {
+        LocalDateTime startDateTime = startDate != null ? startDate.atStartOfDay() : null;
+        LocalDateTime endDateTime = endDate != null ? endDate.atTime(23, 59, 59) : null;
+
+        if (status != null && !status.isBlank() && startDate != null) {
+            TransactionStatus txnStatus;
+            try {
+                txnStatus = TransactionStatus.valueOf(status.toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Invalid status value: " + status
+                        + ". Valid values: INITIATED, CREDIT_SUCCESS, FAILED, REVERSED");
+            }
+            txns = transactionRepository.findByAuthUserIdAndStatusAndDateRange(
+                    authUser.getId(), txnStatus, startDateTime, endDateTime, pageable);
+        } else if (status != null && !status.isBlank()) {
             TransactionStatus txnStatus;
             try {
                 txnStatus = TransactionStatus.valueOf(status.toUpperCase());
@@ -232,6 +252,9 @@ public class TransactionService {
             }
             txns = transactionRepository.findByAuthUserIdAndStatus(
                     authUser.getId(), txnStatus, pageable);
+        } else if (startDate != null) {
+            txns = transactionRepository.findByAuthUserIdAndDateRange(
+                    authUser.getId(), startDateTime, endDateTime, pageable);
         } else {
             txns = transactionRepository.findByAuthUserId(authUser.getId(), pageable);
         }

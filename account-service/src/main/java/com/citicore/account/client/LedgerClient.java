@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-@FeignClient(name = "ledger-service", configuration = FeignClientConfig.class)
+@FeignClient(name = "ledger-service", configuration = FeignClientConfig.class, fallbackFactory = LedgerClientFallback.class)
 public interface LedgerClient {
 
     @PostMapping("/api/v1/ledger/journal-entries")

@@ -46,6 +46,7 @@ public class FeeScheduleRequest {
     private BigDecimal maxFee;
 
     @Size(min = 3, max = 3, message = "Currency must be 3 characters")
+    @Builder.Default
     private String currency = "INR";
 
     @NotNull(message = "Effective from date is required")
@@ -53,6 +54,7 @@ public class FeeScheduleRequest {
 
     private LocalDate effectiveTo;
 
+    @Builder.Default
     private Boolean isActive = true;
 
     public FeeSchedule toEntity() {

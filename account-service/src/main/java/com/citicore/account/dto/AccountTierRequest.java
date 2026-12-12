@@ -43,6 +43,7 @@ public class AccountTierRequest {
 
     private LocalDate effectiveTo;
 
+    @Builder.Default
     private Boolean isActive = true;
 
     public AccountTier toEntity() {

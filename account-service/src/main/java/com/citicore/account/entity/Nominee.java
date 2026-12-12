@@ -54,9 +54,11 @@ public class Nominee {
     private String nomineeIdNumber;
 
     @Column(name = "is_active", nullable = false)
+    @Builder.Default
     private Boolean isActive = true;
 
     @Column(name = "percentage_share", precision = 5, scale = 2)
+    @Builder.Default
     private java.math.BigDecimal percentageShare = java.math.BigDecimal.valueOf(100.00);
 
     @Column(name = "created_at", nullable = false, updatable = false)

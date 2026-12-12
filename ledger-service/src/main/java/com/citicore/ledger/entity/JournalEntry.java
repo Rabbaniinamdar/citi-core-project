@@ -45,12 +45,14 @@ public class JournalEntry {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
+    @Builder.Default
     private JournalStatus status = JournalStatus.DRAFT;
 
     @Column(name = "accounting_date", nullable = false)
     private LocalDate accountingDate;
 
     @Column(name = "currency", nullable = false, length = 3)
+    @Builder.Default
     private String currency = "INR";
 
     @Column(name = "description", columnDefinition = "TEXT")

@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -19,7 +20,7 @@ import java.time.LocalDateTime;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
+@Builder(toBuilder = true)
 public class FeeSchedule {
 
     @Id
@@ -60,6 +61,7 @@ public class FeeSchedule {
     private BigDecimal maxFee;
 
     @Column(name = "currency", length = 3)
+    @Builder.Default
     private String currency = "INR";
 
     @Column(name = "effective_from", nullable = false)
@@ -69,6 +71,7 @@ public class FeeSchedule {
     private LocalDate effectiveTo;
 
     @Column(name = "is_active", nullable = false)
+    @Builder.Default
     private Boolean isActive = true;
 
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -107,14 +110,14 @@ public class FeeSchedule {
                 break;
             case PERCENTAGE:
                 if (percentageRate != null && transactionAmount != null) {
-                    fee = transactionAmount.multiply(percentageRate).divide(BigDecimal.valueOf(100), 2, BigDecimal.ROUND_HALF_UP);
+                    fee = transactionAmount.multiply(percentageRate).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
                 }
                 break;
             case FIXED_PLUS_PERCENTAGE:
                 BigDecimal fixed = fixedAmount != null ? fixedAmount : BigDecimal.ZERO;
                 BigDecimal percentage = BigDecimal.ZERO;
                 if (percentageRate != null && transactionAmount != null) {
-                    percentage = transactionAmount.multiply(percentageRate).divide(BigDecimal.valueOf(100), 2, BigDecimal.ROUND_HALF_UP);
+                    percentage = transactionAmount.multiply(percentageRate).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
                 }
                 fee = fixed.add(percentage);
                 break;

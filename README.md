@@ -17,7 +17,7 @@ CitiCore is a microservices-based digital banking platform implementing:
 - Customer onboarding with KYC maker-checker workflow
 - Account lifecycle management (Savings/Current)
 - Internal fund transfers with saga orchestration
-- Double-entry general ledger (planned)
+- Double-entry general ledger (implemented)
 - Comprehensive RBAC with 9 roles and 28 permissions
 - Event-driven architecture with Kafka and transactional outbox
 

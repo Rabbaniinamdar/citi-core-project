@@ -41,10 +41,12 @@ public class AccountHold {
     private BigDecimal remainingAmount;
 
     @Column(name = "currency", length = 3, nullable = false)
+    @Builder.Default
     private String currency = "INR";
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
+    @Builder.Default
     private HoldStatus status = HoldStatus.ACTIVE;
 
     @Column(name = "purpose", length = 200)

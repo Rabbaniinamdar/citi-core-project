@@ -39,6 +39,7 @@ public class InterestAccrual {
     private BigDecimal annualInterestRate;
 
     @Column(name = "day_count_basis", nullable = false)
+    @Builder.Default
     private Integer dayCountBasis = 365; // 365 or 366 for leap years
 
     @Column(name = "accrued_interest", nullable = false, precision = 15, scale = 4)
@@ -46,9 +47,11 @@ public class InterestAccrual {
 
     @Column(name = "status", nullable = false)
     @Enumerated(EnumType.STRING)
+    @Builder.Default
     private AccrualStatus status = AccrualStatus.ACCRUED;
 
     @Column(name = "capitalized", nullable = false)
+    @Builder.Default
     private Boolean capitalized = false;
 
     @Column(name = "capitalization_ref")

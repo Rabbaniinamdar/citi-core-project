@@ -9,7 +9,8 @@ import java.math.BigDecimal;
 
 @FeignClient(
         name = "account-service",
-        configuration = FeignClientConfig.class
+        configuration = FeignClientConfig.class,
+        fallbackFactory = AccountFeignClientFallback.class
 )
 public interface AccountFeignClient {
 

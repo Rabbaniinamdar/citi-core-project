@@ -30,6 +30,7 @@ public class HoldRequest {
     private BigDecimal amount;
 
     @Size(min = 3, max = 3, message = "Currency must be 3 characters (ISO 4217)")
+    @Builder.Default
     private String currency = "INR";
 
     private String purpose;

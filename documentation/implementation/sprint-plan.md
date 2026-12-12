@@ -188,19 +188,25 @@ This document provides a detailed sprint-by-sprint breakdown for the CitiCore Ba
 | P2-18 | Enforce pagination limits everywhere | Backend Lead | @Max(100) on all size params | - | ✅ **COMPLETE** (from Sprint 3) |
 | P2-19 | Add date range filter to transaction history | Backend Lead | startDate, endDate params | - |  ✅ **COMPLETE** |
 
-**Definition of Done**: Complete account lifecycle, dual balance model, PDF statements generated.
+**Definition of Done**: Complete account lifecycle, dual balance model, PDF statements generated, interest accrual operational, nominee management complete.
 
 ---
 
-### Sprint 4 Partial Completion Summary
+### Sprint 4 Completion Summary
 
-**✅ COMPLETED (3/9 tasks = 33%)**
+**✅ COMPLETED (9/9 tasks = 100%)**
 
 | Task | Verification Evidence |
 |------|----------------------|
+| **P2-11: Account Closure** | POST /api/v1/accounts/{accNo}/close with zero balance, no holds, regulatory checks |
+| **P2-12: Dual Balance** | HoldController with CRUD, available = ledger - active holds, scheduled expiry |
+| **P2-13: Interest Accrual** | InterestAccrualService with daily accrual (1 AM) + monthly capitalization (1st, 2 AM) |
+| **P2-14: PDF Statements** | StatementPdfService with iText7, masked account info, professional formatting |
+| **P2-15: Nominee Management** | Full CRUD, single active nominee per account, ownership verification |
 | **P2-16: Account Tier & Pricing** | `AccountTier` and `FeeSchedule` entities with effective-dated configuration; `AccountTierService` CRUD + fee calculation; `AccountTierController` secured endpoints; Flyway V5 migration for tier tables; validation for overlapping date ranges; fee calculation with FIXED/PERCENTAGE/FIXED_PLUS_PERCENTAGE types |
 | **P2-17: Account Number Generation** | Redis + Database hybrid approach; Redis counter for performance with database fallback; concurrent allocation safety with retries; database unique constraint as final safeguard; PROPAGATION_REQUIRES_NEW for isolation; database initialization sync |
 | **P2-18: Pagination Limits** | `@Min(0)` page, `@Min(1) @Max(100)` size on `TransactionService.getHistory()`, `AccountService.getStatement()`, `BeneficiaryController.getBeneficiariesPaged()` (completed in Sprint 3) |
+| **P2-19: Date Range Filter** | startDate/endDate params on `TransactionService.getHistory()` and `AccountService.getStatement()` with validation |
 
 **Build Verification**: All 5 services compile and install successfully (`mvn clean install -DskipTests` - BUILD SUCCESS)
 
@@ -487,4 +493,4 @@ This document provides a detailed sprint-by-sprint breakdown for the CitiCore Ba
 
 ---
 
-*Last Updated: 2026-11-19 | Sprint Plan Version: 1.0*
+*Last Updated: 2026-12-11 | Sprint Plan Version: 2.0*

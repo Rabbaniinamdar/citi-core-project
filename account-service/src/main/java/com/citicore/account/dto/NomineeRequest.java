@@ -44,5 +44,6 @@ public class NomineeRequest {
     @DecimalMin(value = "0.01", message = "Percentage share must be greater than zero")
     @DecimalMax(value = "100.00", message = "Percentage share must not exceed 100%")
     @Digits(integer = 3, fraction = 2, message = "Percentage share must have at most 3 integer digits and 2 decimal places")
+    @Builder.Default
     private BigDecimal percentageShare = BigDecimal.valueOf(100.00);
 }

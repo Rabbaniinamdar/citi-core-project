@@ -40,18 +40,22 @@ public class LedgerAccount {
     private NormalBalanceSide normalBalanceSide;
 
     @Column(name = "currency", nullable = false, length = 3)
+    @Builder.Default
     private String currency = "INR";
 
     @Column(name = "parent_code", length = 50)
     private String parentCode;
 
     @Column(name = "is_control_account", nullable = false)
+    @Builder.Default
     private Boolean isControlAccount = false;
 
     @Column(name = "is_posting_eligible", nullable = false)
+    @Builder.Default
     private Boolean isPostingEligible = true;
 
     @Column(name = "is_active", nullable = false)
+    @Builder.Default
     private Boolean isActive = true;
 
     @Column(name = "description", length = 500)
