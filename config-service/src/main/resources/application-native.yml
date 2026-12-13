@@ -23,7 +23,7 @@ spring:
     stream:
       kafka:
         binder:
-          brokers: ${KAFKA_BROKERS:localhost:29092}
+          brokers: ${KAFKA_BROKERS:localhost:9092}
           # Use ByteArraySerializer/Deserializer for Spring Cloud Bus to avoid
           # conflicts with business Kafka event serialization contracts.
           producer:
@@ -37,7 +37,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,prometheus,busrefresh
+        include: health,info,metrics,prometheus,busrefresh,webhook
+  endpoint:
+    webhook:
+      enabled: true
   endpoint:
     health:
       show-details: always
