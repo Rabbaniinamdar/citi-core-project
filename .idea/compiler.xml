@@ -2,6 +2,7 @@
 <project version="4">
   <component name="CompilerConfiguration">
     <annotationProcessing>
+      <profile default="true" name="Default" enabled="true" />
       <profile name="Maven default annotation processors profile" enabled="true">
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
@@ -12,9 +13,18 @@
         <module name="kafka-events" />
         <module name="transaction-service" />
         <module name="user-service" />
-        <module name="account-service" />
         <module name="eureka-server" />
         <module name="notification-service" />
+      </profile>
+      <profile name="Annotation profile for citicore-platform" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <processorPath useClasspath="false">
+          <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.30/lombok-1.18.30.jar" />
+        </processorPath>
+        <module name="account-service" />
+        <module name="ledger-service" />
       </profile>
     </annotationProcessing>
   </component>
@@ -25,6 +35,7 @@
       <module name="auth-service" options="-parameters" />
       <module name="config-service" options="-parameters" />
       <module name="eureka-server" options="-parameters" />
+      <module name="ledger-service" options="-parameters -Xlint:unchecked -Xlint:-options" />
       <module name="notification-service" options="-parameters" />
       <module name="transaction-service" options="-parameters" />
       <module name="user-service" options="-parameters" />

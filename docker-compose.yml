@@ -55,15 +55,15 @@ services:
 
       SPRING_APPLICATION_NAME: ledger-service
 
-      SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+      SPRING_CONFIG_IMPORT: optional:configserver:${CONFIG_SERVER_URL:http://config-server:8888}
 
       DB_USERNAME: ${DB_USERNAME:-root}
       DB_PASSWORD: ${DB_PASSWORD:-root}
 
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
 
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
 
       JWT_SECRET: ${JWT_SECRET}
 
@@ -335,6 +335,10 @@ services:
     environment:
       SERVER_PORT: 8761
 
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+
+      SPRING_CONFIG_IMPORT: optional:configserver:${CONFIG_SERVER_URL:http://config-server:8888}
+
     healthcheck:
       test:
         [
@@ -348,6 +352,9 @@ services:
 
     depends_on:
       kafka:
+        condition: service_healthy
+
+      config-server:
         condition: service_healthy
 
     networks:
@@ -376,9 +383,9 @@ services:
       SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/citicore-config
 
       # Spring Cloud Bus Kafka
-      KAFKA_BROKERS: kafka:9092
+      KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
 
-      SPRING_CLOUD_STREAM_KAFKA_BINDER_BROKERS: kafka:9092
+      SPRING_CLOUD_STREAM_KAFKA_BINDER_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
 
     volumes:
       - ./citicore-config:/citicore-config:ro
@@ -420,14 +427,14 @@ services:
 
       SPRING_APPLICATION_NAME: auth-service
 
-      SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+      SPRING_CONFIG_IMPORT: optional:configserver:${CONFIG_SERVER_URL:http://config-server:8888}
 
-      AUTH_DB_HOST: mysql
+      AUTH_DB_HOST: ${AUTH_DB_HOST:-mysql}
 
       DB_USERNAME: ${DB_USERNAME:-root}
       DB_PASSWORD: ${DB_PASSWORD:-root}
 
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
 
       JWT_SECRET: ${JWT_SECRET}
 
@@ -469,14 +476,14 @@ services:
 
       SPRING_APPLICATION_NAME: user-service
 
-      SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+      SPRING_CONFIG_IMPORT: optional:configserver:${CONFIG_SERVER_URL:http://config-server:8888}
 
-      AUTH_DB_HOST: mysql
+      AUTH_DB_HOST: ${USER_DB_HOST:-mysql}
 
       DB_USERNAME: ${DB_USERNAME:-root}
       DB_PASSWORD: ${DB_PASSWORD:-root}
 
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
 
       AWS_REGION: ${AWS_REGION:-ap-south-1}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
@@ -522,15 +529,15 @@ services:
 
       SPRING_APPLICATION_NAME: account-service
 
-      SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+      SPRING_CONFIG_IMPORT: optional:configserver:${CONFIG_SERVER_URL:http://config-server:8888}
 
       DB_USERNAME: ${DB_USERNAME:-root}
       DB_PASSWORD: ${DB_PASSWORD:-root}
 
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
 
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
 
       JWT_SECRET: ${JWT_SECRET}
 
@@ -572,14 +579,14 @@ services:
 
       SPRING_APPLICATION_NAME: transaction-service
 
-      SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+      SPRING_CONFIG_IMPORT: optional:configserver:${CONFIG_SERVER_URL:http://config-server:8888}
 
-      TRANSACTION_DB_HOST: mysql
+      TRANSACTION_DB_HOST: ${TRANSACTION_DB_HOST:-mysql}
 
       DB_USERNAME: ${DB_USERNAME:-root}
       DB_PASSWORD: ${DB_PASSWORD:-root}
 
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
 
       JWT_SECRET: ${JWT_SECRET}
 
@@ -618,9 +625,9 @@ services:
 
       SPRING_APPLICATION_NAME: notification-service
 
-      SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+      SPRING_CONFIG_IMPORT: optional:configserver:${CONFIG_SERVER_URL:http://config-server:8888}
 
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
 
       MAIL_USERNAME: ${MAIL_USERNAME:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
@@ -659,10 +666,10 @@ services:
 
       SPRING_APPLICATION_NAME: apigateway-service
 
-      SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+      SPRING_CONFIG_IMPORT: optional:configserver:${CONFIG_SERVER_URL:http://config-server:8888}
 
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST:-redis}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT:-6379}
 
       JWT_SECRET: ${JWT_SECRET}
 

@@ -5,7 +5,8 @@ server:
 spring:
   application:
     name: config-server
-
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:native}
 management:
   endpoints:
     web:

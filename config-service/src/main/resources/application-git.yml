@@ -13,7 +13,7 @@
 spring:
   config:
     activate:
-      on-profile: prod
+      on-profile: git
 
   cloud:
     config:

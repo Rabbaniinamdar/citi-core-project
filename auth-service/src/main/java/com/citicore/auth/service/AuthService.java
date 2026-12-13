@@ -6,12 +6,7 @@ import com.citicore.auth.entity.Role;
 import com.citicore.auth.entity.User;
 import com.citicore.auth.exception.AuthException;
 import com.citicore.auth.kafka.OtpEventPublisher;
-import com.citicore.auth.repository.LoginAttemptRepository;
-import com.citicore.auth.repository.LoginChallengeRepository;
-import com.citicore.auth.repository.PasswordResetTokenRepository;
-import com.citicore.auth.repository.RefreshTokenRepository;
-import com.citicore.auth.repository.RoleRepository;
-import com.citicore.auth.repository.UserRepository;
+import com.citicore.auth.repository.*;
 import com.citicore.auth.security.JwtUtils;
 import com.citicore.events.otp.VerificationOtpEvent;
 import org.slf4j.Logger;
@@ -27,7 +22,10 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+
 import jakarta.annotation.PostConstruct;
 
 @Service
@@ -203,15 +201,25 @@ public class AuthService {
     }
 
     private void createRoleIfNotExists(String roleName, Set<Role.Permission> permissions) {
+
         if (roleRepo.findByName(roleName).isEmpty()) {
+
             Role role = new Role();
             role.setName(roleName);
-            Set<Permission> permissionEntities = permissions.stream()
-                .map(p -> permissionRepo.findByName(p.getName()).orElseThrow())
-                .collect(Collectors.toSet());
+
+            Set<com.citicore.auth.entity.Permission> permissionEntities =
+                    permissions.stream()
+                            .map(permission -> permissionRepo.findByName(permission.getName())
+                                    .orElseThrow(() -> new IllegalStateException(
+                                            "Permission not found: " + permission.getName())))
+                            .collect(Collectors.toSet());
+
             role.setPermissions(permissionEntities);
+
             roleRepo.save(role);
-            log.info("Created role {} with {} permissions", roleName, permissions.size());
+
+            log.info("Created role {} with {} permissions",
+                    roleName, permissionEntities.size());
         }
     }
 

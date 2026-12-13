@@ -21,11 +21,11 @@ public class Role {
 
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
-        name = "role_permissions",
-        joinColumns = @JoinColumn(name = "role_id"),
-        inverseJoinColumns = @JoinColumn(name = "permission_id")
+            name = "role_permissions",
+            joinColumns = @JoinColumn(name = "role_id"),
+            inverseJoinColumns = @JoinColumn(name = "permission_id")
     )
-    private Set<Permission> permissions;
+    private Set<com.citicore.auth.entity.Permission> permissions;
 
     public Long getId() {
         return id;
@@ -51,11 +51,12 @@ public class Role {
         this.users = users;
     }
 
-    public Set<Permission> getPermissions() {
+    public Set<com.citicore.auth.entity.Permission> getPermissions() {
         return permissions;
     }
 
-    public void setPermissions(Set<Permission> permissions) {
+    public void setPermissions(
+            Set<com.citicore.auth.entity.Permission> permissions) {
         this.permissions = permissions;
     }
 
@@ -67,6 +68,7 @@ public class Role {
     public static final String ROLE_OPERATIONS_OFFICER = "ROLE_OPERATIONS_OFFICER";
     public static final String ROLE_COMPLIANCE_OFFICER = "ROLE_COMPLIANCE_OFFICER";
     public static final String ROLE_ADMIN = "ROLE_ADMIN";
+    public static final String ROLE_SERVICE = "ROLE_SERVICE";
 
     // Role hierarchy for authorization
     public static final java.util.Set<String> STAFF_ROLES = java.util.Set.of(
@@ -75,7 +77,8 @@ public class Role {
             ROLE_SUPPORT_AGENT,
             ROLE_OPERATIONS_OFFICER,
             ROLE_COMPLIANCE_OFFICER,
-            ROLE_ADMIN
+            ROLE_ADMIN,
+            ROLE_SERVICE
     );
 
     public static final java.util.Set<String> KYC_REVIEW_ROLES = java.util.Set.of(
