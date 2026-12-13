@@ -724,9 +724,12 @@ volumes:
 
   clamav_data:
     name: citicore-clamav-data
-  
+
   mailpit_data:
     name: citicore-mailpit-data
+
+  zipkin_data:
+    name: citicore-zipkin-data
 
 
 # ============================================================
@@ -737,3 +740,24 @@ networks:
   citicore-network:
     name: citicore-network
     driver: bridge
+
+
+# ============================================================
+# ZIPKIN - Distributed Tracing
+# ============================================================
+zipkin:
+  image: openzipkin/zipkin:2.23
+  container_name: citicore-zipkin
+  ports:
+    - "9411:9411"
+  volumes:
+    - zipkin_data:/tmp/zipkin
+  depends_on:
+    kafka:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  environment:
+    - SPRING_APPLICATION_NAME=zipkin
+    - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka
+    - SPRING_CLOUD_CONFIG_ENABLED=false
