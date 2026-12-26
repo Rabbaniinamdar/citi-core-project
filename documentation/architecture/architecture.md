@@ -40,23 +40,25 @@
 CitiCore is a **microservices-based digital banking platform** designed to deliver core banking functionality including customer onboarding, account management, fund transfers, KYC maker-checker workflow, and financial ledger operations. The platform follows a cloud-native architecture built on Spring Boot 3.2.4, Java 17, and Spring Cloud 2023.0.3.
 
 ### 1.2 Scope
-- **In Scope**: Customer registration & KYC with maker-checker workflow, Account lifecycle (Savings/Current), Internal fund transfers, Double-entry general ledger, Notification services, API Gateway with resilience patterns, Comprehensive RBAC
-- **Out of Scope**: External payment rail integrations (NEFT/RTGS/IMPS/UPI), Card management, Loan origination, Wealth management, International banking
+- **In Scope**: Customer registration & KYC with maker-checker workflow, Account lifecycle (Savings/Current), Internal fund transfers, Double-entry general ledger, Notification services, API Gateway with resilience patterns, Comprehensive RBAC, Config Server with Spring Cloud Bus, GitHub webhook integration
+- **Out of Scope**: External payment rail integrations (NEFT/RTGS/IMPS/UPI), Card management, Loan origination, Wealth management, International banking, AWS native infrastructure (as mandatory local dev dependency)
 
 ### 1.3 Key Architectural Principles
 
 | Principle | Description |
 |-----------|-------------|
 | **Domain-Driven Design** | Services aligned to business capabilities (Auth, User, Account, Transaction, Notification, KYC) |
-| **Schema per Service** | Each microservice owns its schema within a single RDS MySQL deployment; no shared schemas; separate credentials per service |
+| **Native Local Development** | Java services run natively on Windows/WSL2; no Docker mandatory for local development. Config Server uses native filesystem profile. |
+| **Schema per Service** | Each microservice owns its schema within a single MySQL deployment; no shared schemas; separate credentials per service |
 | **Event-Driven** | Kafka for async communication; transactional outbox for reliability |
 | **Saga Pattern** | Hybrid: Orchestration for fund transfers; Choreography for notifications; Async event consumption for audit |
 | **Security First** | Zero-trust, JWT-based authentication, Comprehensive RBAC, rate limiting |
 | **Separation of Duties** | Maker-Checker enforced for KYC approvals; Officer cannot approve own case |
-| **Encryption by Default** | AWS RDS KMS encryption at rest; TLS 1.2+ in transit; Selective application-level envelope encryption for sensitive PII |
-| **Secrets Management** | AWS Secrets Manager for all credentials; IAM workload identity for EKS |
-| **Observability** | Structured logging, metrics, distributed tracing, health checks |
-| **Infrastructure as Code** | Docker, Kubernetes, Helm, GitOps |
+| **Encryption by Default** | MySQL KMS encryption at rest; TLS 1.2+ in transit; Selective application-level envelope encryption for sensitive PII |
+| **Secrets Management** | AWS Secrets Manager with IRSA (prod); `.env` (local); webhook HMAC secrets in `.env` |
+| **Observability** | Structured logging, metrics, distributed tracing (Zipkin), health checks |
+| **Infrastructure as Code** | PowerShell native scripts (Start-CitiCoreInfra.ps1) for Windows/WSL2; Docker Compose as optional alternative |
+| **GitOps for Config** | Git-backed Config Server for staging/prod; native filesystem for local development |
 
 ### 1.4 Technology Stack Summary
 

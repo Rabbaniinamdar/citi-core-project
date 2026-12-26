@@ -1,0 +1,1679 @@
+{
+  "info": {
+    "name": "CitiCore API Collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "CitiCore Banking Platform API Collection - v1.0\nComprehensive API testing collection for the CitiCore digital banking platform.\n\n**IMPORTANT:** This collection uses local URLs (localhost:8080 via API Gateway, localhost:8081-8087 direct service ports).\n\n**Prerequisites:**\n1. Start infrastructure: docker compose up -d mysql redis kafka minio clamav mailpit eureka-server config-server\n2. Access .env and populate secrets\n3. Register a test customer via /auth/register\n4. Retrieve OTP from Mailpit (http://localhost:8025)\n5. Verify customer and login\n6. Populate tokens in environment\n7. Run workflows sequentially",
+    "version": {
+      "major": 1,
+      "minor": 0,
+      "patch": 0
+    },
+    "contact": {
+      "name": "CitiCore Engineering Team"
+    }
+  },
+  "item": [
+    {
+      "name": "00 - Health and Prerequisites",
+      "description": "Health check endpoints and prerequisite verification",
+      "item": [
+        {
+          "name": "API Gateway Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has status OK', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.status).to.eql('UP');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_base_url}}/actuator/health",
+              "host": [
+                "{{gateway_base_url}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Auth Service Health Check (Direct)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{auth_service_base_url}}/actuator/health",
+              "host": [
+                "{{auth_service_base_url}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Eureka Server Health Check",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{eureka_server_base_url}}/",
+              "host": [
+                "{{eureka_server_base_url}}"
+              ],
+              "path": [
+                ""
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "01 - Authentication",
+      "description": "User registration, login, and JWT token management",
+      "item": [
+        {
+          "name": "Register New User",
+          "description": "Register a new customer account. Returns success message and triggers OTP email to Mailpit.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customer_email}}\",\n  \"password\": \"{{customer_password}}\",\n  \"firstName\": \"Test\",\n  \"lastName\": \"User\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_base_url}}/api/v1/auth/register",
+              "host": [
+                "{{gateway_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 or 201', function () {",
+                  "    pm.response.to.have.oneOf([200, 201]);",
+                  "});",
+                  "",
+                  "pm.test('Response indicates registration success', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.message || json).to.include('registered');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login - Without MFA",
+          "description": "Authenticate user and receive JWT access token. If MFA is enabled, response includes challengeId.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customer_email}}\",\n  \"password\": \"{{customer_password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_base_url}}/api/v1/auth/login",
+              "host": [
+                "{{gateway_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Clear any existing tokens before fresh login",
+                  "pm.environment.set('customer_access_token', '');",
+                  "pm.environment.set('customer_refresh_token', '');",
+                  "pm.environment.set('customer_access_token_expires', '');"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const jsonData = pm.response.json();",
+                  "",
+                  "// Store access token for subsequent requests",
+                  "if (jsonData.accessToken) {",
+                  "    pm.environment.set('customer_access_token', jsonData.accessToken);",
+                  "    pm.environment.set('customer_access_token_expires', jsonData.expiresIn || 900);",
+                  "}",
+                  "",
+                  "pm.test('Response contains accessToken', function () {",
+                  "    pm.expect(jsonData).to.have.property('accessToken');",
+                  "});",
+                  "",
+                  "pm.test('MFA required flag is present', function () {",
+                  "    pm.expect(jsonData).to.have.property('mfaRequired');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh Access Token",
+          "description": "Use refresh token to obtain new access token. Call when access token expires.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{customer_refresh_token}}\"\n}"
+            },
+            "url": {
+              "raw": "{{auth_service_base_url}}/api/v1/auth/refresh-token",
+              "host": [
+                "{{auth_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "refresh-token"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const jsonData = pm.response.json();",
+                  "pm.environment.set('customer_access_token', jsonData.accessToken);",
+                  "pm.test('New accessToken received', function () {",
+                  "    pm.expect(jsonData).to.have.property('accessToken');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "description": "Invalidate refresh token and logout user.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{customer_refresh_token}}\"\n}"
+            },
+            "url": {
+              "raw": "{{auth_service_base_url}}/api/v1/auth/logout",
+              "host": [
+                "{{auth_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Logout successful message', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.message || json).to.include('logout');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Email Verification",
+      "description": "Verify customer email address via OTP",
+      "item": [
+        {
+          "name": "Resend Verification Code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{auth_service_base_url}}/api/v1/auth/resend?email={{customer_email}}",
+              "host": [
+                "{{auth_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "resend"
+              ],
+              "query": [
+                {
+                  "key": "email",
+                  "value": "{{customer_email}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Email with OTP",
+          "description": "Verify email using OTP code retrieved from Mailpit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customer_email}}\",\n  \"code\": \"{{otp_code}}\"\n}"
+            },
+            "url": {
+              "raw": "{{auth_service_base_url}}/api/v1/auth/verify",
+              "host": [
+                "{{auth_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "verify"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Verification successful', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.message || json).to.include('verified');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Password Management",
+      "description": "Forgot password and reset password flows",
+      "item": [
+        {
+          "name": "Request Password Reset",
+          "description": "Request password reset link. Always returns success to prevent account enumeration.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customer_email}}\"\n}"
+            },
+            "url": {
+              "raw": "{{auth_service_base_url}}/api/v1/auth/forgot-password",
+              "host": [
+                "{{auth_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "forgot-password"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 (always returns success)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response indicates email will be sent if exists', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.message).to.include('password reset');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Email OTP MFA",
+      "description": "Enable, verify, and disable Email OTP Multi-Factor Authentication",
+      "item": [
+        {
+          "name": "Enable Email OTP MFA",
+          "description": "Enable Email OTP MFA for the authenticated user. Subsequent logins will require OTP verification.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{auth_service_base_url}}/api/v1/auth/mfa/enable",
+              "host": [
+                "{{auth_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "mfa",
+                "enable"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('MFA enabled confirmation', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.message).to.include('MFA enabled');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Initiate MFA Disable",
+          "description": "Start MFA disable flow. Sends OTP to user's email. Returns challengeId for verification.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{auth_service_base_url}}/api/v1/auth/mfa/disable/initiate",
+              "host": [
+                "{{auth_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "mfa",
+                "disable",
+                "initiate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response contains challengeId', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.environment.set('mfa_disable_challenge_id', json.challengeId);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify MFA Disable Challenge",
+          "description": "Complete MFA disable by verifying the challenge with OTP from email.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{mfa_disable_challenge_id}}\",\n  \"otpCode\": \"{{otp_code}}\"\n}"
+            },
+            "url": {
+              "raw": "{{auth_service_base_url}}/api/v1/auth/mfa/disable",
+              "host": [
+                "{{auth_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "mfa",
+                "disable"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('MFA disabled successfully', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.message).to.include('MFA disabled');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - User Profile",
+      "description": "Create and manage user profile information",
+      "item": [
+        {
+          "name": "Create/Update Profile",
+          "description": "Create or update the authenticated user's profile. KYC status can be PENDING or APPROVED.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{kyc_profile_idempotency_key}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"{{customer_first_name}}\",\n  \"lastName\": \"{{customer_last_name}}\",\n  \"phoneNumber\": \"{{customer_phone}}\",\n  \"dateOfBirth\": \"1990-01-15\",\n  \"address\": \"123 Main Street\"\n}"
+            },
+            "url": {
+              "raw": "{{user_service_base_url}}/api/v1/users/profile",
+              "host": [
+                "{{user_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "profile"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 or 201', function () {",
+                  "    pm.response.to.have.oneOf([200, 201]);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get My Profile",
+          "description": "Retrieve the authenticated user's profile with KYC status.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{user_service_base_url}}/api/v1/users/profile",
+              "host": [
+                "{{user_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "profile"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Response has kycStatus', function () {",
+                  "    pm.expect(jsonData).to.have.property('kycStatus');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 - KYC Customer Operations",
+      "description": "Customer KYC submission and document upload",
+      "item": [
+        {
+          "name": "Upload KYC Document",
+          "description": "Upload KYC document (PAN, Aadhaar, Passport, etc). File must pass malware scanning. Max 10MB.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_access_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{kyc_document_idempotency_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{user_service_base_url}}/api/v1/users/kyc/documents",
+              "host": [
+                "{{user_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "kyc",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "documentType",
+                  "value": "PAN_CARD"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 or 201', function () {",
+                  "    pm.response.to.have.oneOf([200, 201]);",
+                  "});",
+                  "",
+                  "const jsonData = pm.response.json(),",
+                  "pm.expect(jsonData).to.have.property('id');",
+                  "pm.expect(jsonData.documentType).to.eql('PAN_CARD');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Submit KYC Application",
+          "description": "Submit KYC application for review after uploading documents.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentType\": \"PAN_CARD\",\n  \"remarks\": \"Submitted for KYC verification\"\n}"
+            },
+            "url": {
+              "raw": "{{user_service_base_url}}/api/v1/users/kyc/submit",
+              "host": [
+                "{{user_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "kyc",
+                "submit"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get KYC Status",
+          "description": "Check current KYC status: DRAFT, SUBMITTED, PENDING_REVIEW, UNDER_REVIEW, APPROVED, REJECTED, etc.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{user_service_base_url}}/api/v1/users/kyc/status",
+              "host": [
+                "{{user_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "kyc",
+                "status"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const jsonData = pm.response.json(),",
+                  "pm.expect(jsonData).to.have.property('kycStatus');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 - Account Management",
+      "description": "Create accounts, check balance, view statements, manage beneficiaries",
+      "item": [
+        {
+          "name": "Create Account",
+          "description": "Create a new savings or current account. Requires KYC approval. Minimum deposit required.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{account_create_idempotency_key}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountType\": \"SAVINGS\",\n  \"initialDeposit\": 5000.00\n}"
+            },
+            "url": {
+              "raw": "{{account_service_base_url}}/api/v1/accounts/create",
+              "host": [
+                "{{account_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "create"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 201 or 200', function () {",
+                  "    pm.response.to.have.oneOf([200, 201]);",
+                  "});",
+                  "",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Account created with account number', function () {",
+                  "    pm.expect(jsonData).to.have.property('accountNumber');",
+                  "    pm.environment.set('account_number', jsonData.accountNumber);",
+                  "    pm.environment.set('account_id', jsonData.id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get My Accounts",
+          "description": "List all accounts belonging to the authenticated user.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{account_service_base_url}}/api/v1/accounts/my-accounts",
+              "host": [
+                "{{account_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "my-accounts"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response is array of accounts', function () {",
+                  "    pm.expect(pm.response).to.be.an('array');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Balance",
+          "description": "Get current balance for a specific account.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{account_service_base_url}}/api/v1/accounts/balance/{{account_number}}",
+              "host": [
+                "{{account_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "balance",
+                "{{account_number}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Response has balance data', function () {"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Mini Statement (Last 10 Transactions)",
+          "description": "Get last 10 transactions for an account.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{account_service_base_url}}/api/v1/accounts/mini-statement/{{account_number}}",
+              "host": [
+                "{{account_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "mini-statement",
+                "{{account_number}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Full Statement (Paginated)",
+          "description": "Get paginated statement for an account with optional date filtering.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{account_service_base_url}}/api/v1/accounts/statement/{{account_number}}?page=0&size=10",
+              "host": [
+                "{{account_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "statement",
+                "{{account_number}}"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Response has pagination data', function () {"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 - Transaction Operations",
+      "description": "Fund transfers, transaction history, balances",
+      "item": [
+        {
+          "name": "Fund Transfer",
+          "description": "Transfer funds between accounts. Uses saga orchestration. Idempotency enforced.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{transfer_idempotency_key}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fromAccount\": \"{{account_number}}\",\n  \"toAccount\": \"{{destination_account_number}}\",\n  \"amount\": \"{{transfer_amount}}\",\n  \"type\": \"TRANSFER\"\n}"
+            },
+            "url": {
+              "raw": "{{transaction_service_base_url}}/api/v1/transactions/transfer",
+              "host": [
+                "{{transaction_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions",
+                "transfer"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Transfer initiated with txnRef', function () {",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.environment.set('transaction_reference', jsonData.data);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Transaction Status",
+          "description": "Check transaction status: INITIATED, DEBIT_SUCCESS, CREDIT_SUCCESS, FAILED, REVERSED.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{transaction_service_base_url}}/api/v1/transaction/status/{{transaction_reference}}",
+              "host": [
+                "{{transaction_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transaction",
+                "status",
+                "{{transaction_reference}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has success status', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Transaction History",
+          "description": "Get paginated transaction history with optional filters.",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{transaction_service_base_url}}/api/v1/transaction/history?page=0&size=10",
+              "host": [
+                "{{transaction_service_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transaction",
+                "history"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15. Ledger Service Operations (Port 8086)",
+          "description": "Double-entry ledger service - service-to-service endpoints only",
+          "item": [
+            {
+              "name": "Post Journal Entry",
+              "description": "Post a journal entry to the ledger. Requires SERVICE_INTERNAL role and WRITE permission.",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"journalRef\": \"JRNL_test_001\",\n  \"txnRef\": \"TXN_test_001\",\n  \"postingIdentity\": \"posting_key_001\",\n  \"eventType\": \"TRANSFER\",\n  \"accountingDate\": \"2024-01-15\",\n  \"currency\": \"INR\",\n  \"description\": \"Test journal entry\"\n}"
+                },
+                "url": {
+                  "raw": "{{account_service_base_url}}/api/v1/ledger/journal-entries",
+                  "host": [
+                    "{{account_service_base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "ledger",
+                    "journal-entries"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status code is 200', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Journal entry posted', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('id');",
+                      "    pm.expect(json.journalRef).to.exist;",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get Journal Entry by Posting Identity",
+              "description": "Get journal entry by posting identity (idempotency check). Requires SERVICE_INTERNAL role and READ permission.",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{account_service_base_url}}/api/v1/ledger/journal-entries/by-posting-identity/{{postingIdentity}}",
+                  "host": [
+                    "{{account_service_base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "ledger",
+                    "journal-entries",
+                    "by-posting-identity",
+                    "{{postingIdentity}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status code is 200', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Journal entry retrieved', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('journalRef');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get Journal Entry by Journal Reference",
+              "description": "Get journal entry by journal reference. Requires SERVICE_INTERNAL role and READ permission.",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{account_service_base_url}}/api/v1/ledger/journal-entries/by-journal-ref/{{journalRef}}",
+                  "host": [
+                    "{{account_service_base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "ledger",
+                    "journal-entries",
+                    "by-journal-ref",
+                    "{{journalRef}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status code is 200', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Journal entry retrieved', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.journalRef).to.exist;",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reverse Journal Entry",
+              "description": "Reverse a posted journal entry. Requires SERVICE_INTERNAL role and WRITE permission.",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"journalRef\": \"JRNL_test_001\",\n  \"reversalPostingIdentity\": \"rev_key_001\",\n  \"description\": \"Test reversal\"\n}"
+                },
+                "url": {
+                  "raw": "{{account_service_base_url}}/api/v1/ledger/journal-entries/{{journalRef}}/reverse?reversalPostingIdentity={{reversalPostingIdentity}}",
+                  "host": [
+                    "{{account_service_base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "ledger",
+                    "journal-entries",
+                    "{{journalRef}}",
+                    "reverse"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status code is 200', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Journal entry reversed', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.status).to.eql('REVERSED');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get Trial Balance",
+              "description": "Generate trial balance as of date. Requires LEDGER_REPORT role and READ permission.",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{account_service_base_url}}/api/v1/ledger/trial-balance?asOfDate=2024-01-15",
+                  "host": [
+                    "{{account_service_base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "ledger",
+                    "trial-balance"
+                  ],
+                  "query": [
+                    {
+                      "key": "asOfDate",
+                      "value": "2024-01-15"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status code is 200', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Trial balance retrieved', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('totalDebits');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get Reconciliation Report",
+              "description": "Generate reconciliation report. Requires LEDGER_REPORT role and READ permission.",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{account_service_base_url}}/api/v1/ledger/reconciliation?asOfDate=2024-01-15",
+                  "host": [
+                    "{{account_service_base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "ledger",
+                    "reconciliation"
+                  ],
+                  "query": [
+                    {
+                      "key": "asOfDate",
+                      "value": "2024-01-15"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status code is 200', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test('Reconciliation report retrieved', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('isBalanced');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "gateway_base_url",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "auth_service_base_url",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "user_service_base_url",
+      "value": "http://localhost:8082",
+      "type": "string"
+    },
+    {
+      "key": "account_service_base_url",
+      "value": "http://localhost:8083",
+      "type": "string"
+    },
+    {
+      "key": "transaction_service_base_url",
+      "value": "http://localhost:8084",
+      "type": "string"
+    },
+    {
+      "key": "notification_service_base_url",
+      "value": "http://localhost:8085",
+      "type": "string"
+    },
+    {
+      "key": "config_server_base_url",
+      "value": "http://localhost:8888",
+      "type": "string"
+    },
+    {
+      "key": "eureka_server_base_url",
+      "value": "http://localhost:8761",
+      "type": "string"
+    },
+    {
+      "key": "customer_email",
+      "value": "",
+      "type": "string",
+      "description": "Test customer email - populate after registration"
+    },
+    {
+      "key": "customer_password",
+      "value": "",
+      "type": "string",
+      "description": "Test customer password"
+    },
+    {
+      "key": "customer_first_name",
+      "value": "Test",
+      "type": "string"
+    },
+    {
+      "key": "customer_last_name",
+      "value": "User",
+      "type": "string"
+    },
+    {
+      "key": "customer_phone",
+      "value": "+15551234567",
+      "type": "string"
+    },
+    {
+      "key": "customer_access_token",
+      "value": "",
+      "type": "string",
+      "description": "JWT access token - populated after login"
+    },
+    {
+      "key": "customer_refresh_token",
+      "value": "",
+      "type": "string",
+      "description": "JWT refresh token - populated after login"
+    },
+    {
+      "key": "otp_code",
+      "value": "",
+      "type": "string",
+      "description": "OTP code retrieved from Mailpit (http://localhost:8025)"
+    },
+    {
+      "key": "account_number",
+      "value": "",
+      "type": "string",
+      "description": "Account number - populated after account creation"
+    },
+    {
+      "key": "account_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "account_create_idempotency_key",
+      "value": "{{uuid}}",
+      "type": "string"
+    },
+    {
+      "key": "transfer_amount",
+      "value": "1000.00",
+      "type": "string"
+    },
+    {
+      "key": "destination_account_number",
+      "value": "",
+      "type": "string",
+      "description": "Destination account for transfer - must exist or be created"
+    },
+    {
+      "key": "transfer_idempotency_key",
+      "value": "{{uuid}}",
+      "type": "string"
+    },
+    {
+      "key": "transaction_reference",
+      "value": "",
+      "type": "string",
+      "description": "Transaction reference - populated after transfer"
+    },
+    {
+      "key": "kyc_profile_idempotency_key",
+      "value": "{{uuid}}",
+      "type": "string"
+    },
+    {
+      "key": "kyc_document_idempotency_key",
+      "value": "{{uuid}}",
+      "type": "string"
+    },
+    {
+      "key": "beneficiary_idempotency_key",
+      "value": "{{uuid}}",
+      "type": "string"
+    },
+    {
+      "key": "beneficiary_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "postingIdentity",
+      "value": "{{uuid}}",
+      "type": "string"
+    },
+    {
+      "key": "journalRef",
+      "value": "JRNL_test_001",
+      "type": "string"
+    },
+    {
+      "key": "reversalPostingIdentity",
+      "value": "{{uuid}}",
+      "type": "string"
+    },
+    {
+      "key": "mfa_disable_challenge_id",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

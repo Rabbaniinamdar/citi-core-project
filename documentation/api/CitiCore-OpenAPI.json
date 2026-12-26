@@ -1,0 +1,3753 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "CitiCore Banking Platform API",
+    "version": "v1.0.0",
+    "description": "CitiCore Banking Platform - Microservices API Specification",
+    "contact": {
+      "name": "CitiCore Architecture Team",
+      "email": "api@citicore.com"
+    },
+    "license": {
+      "name": "Internal - Confidential",
+      "url": "https://internal.citicore.com"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "API Gateway (local development)"
+    },
+    {
+      "url": "https://api.citicore.com",
+      "description": "API Gateway (production)"
+    }
+  ],
+  "paths": {
+    "/auth/register": {
+      "post": {
+        "summary": "Register user",
+        "operationId": "register",
+        "tags": ["Authentication"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "description": "User email address"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "description": "User password (min 8 chars, complexity enforced)"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "description": "User phone number"
+                  }
+                },
+                "required": ["email", "password"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "User registered successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "User registered"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email already registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "example": "Bad Request" },
+                    "title": { "type": "string", "example": "Conflict" },
+                    "detail": { "type": "string", "example": "Email already registered" }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "example": "Bad Request" },
+                    "title": { "type": "string", "example": "Validation Failed" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Login user",
+        "operationId": "login",
+        "tags": ["Authentication"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "description": "User email address"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "description": "User password"
+                  }
+                },
+                "required": ["email", "password"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": {
+                      "type": "string",
+                      "description": "JWT access token (15 min expiry)"
+                    },
+                    "refreshToken": {
+                      "type": "string",
+                      "description": "Refresh token (7 day expiry)"
+                    },
+                    "mfaRequired": {
+                      "type": "boolean",
+                      "description": "Whether MFA challenge is required"
+                    },
+                    "challengeId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "MFA challenge ID (if MFA required)"
+                    },
+                    "mfaMethods": {
+                      "type": "array",
+                      "items": { "type": "string" },
+                      "description": "Available MFA methods"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "example": "Unauthorized" },
+                    "title": { "type": "string", "example": "Authentication Failed" },
+                    "detail": { "type": "string", "example": "Invalid credentials" }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "example": "Too Many Requests" },
+                    "title": { "type": "string", "example": "Rate Limited" },
+                    "retryAfter": { "type": "integer", "description": "Seconds to retry" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/refresh-token": {
+      "post": {
+        "summary": "Refresh access token",
+        "operationId": "refreshToken",
+        "tags": ["Authentication"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string",
+                    "description": "Valid refresh token"
+                  }
+                },
+                "required": ["refreshToken"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Token refreshed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": {
+                      "type": "string",
+                      "description": "New JWT access token"
+                    },
+                    "refreshToken": {
+                      "type": "string",
+                      "description": "New refresh token (rotated)"
+                    },
+                    "tokenType": {
+                      "type": "string",
+                      "enum": ["Bearer"],
+                      "default": "Bearer"
+                    },
+                    "expiresIn": {
+                      "type": "integer",
+                      "description": "Seconds until access token expires"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid/expired/revoked refresh token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "example": "Unauthorized" },
+                    "title": { "type": "string", "example": "Authentication Failed" },
+                    "detail": { "type": "string", "example": "Invalid refresh token" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "summary": "Logout user",
+        "operationId": "logout",
+        "tags": ["Authentication"],
+        "security": [
+          {
+            " bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string",
+                    "description": "Refresh token to invalidate"
+                  }
+                },
+                "required": ["refreshToken"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Logged out successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Logged out successfully"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/verify": {
+      "post": {
+        "summary": "Verify email",
+        "operationId": "verifyEmail",
+        "tags": ["Authentication"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "description": "User email address"
+                  },
+                  "code": {
+                    "type": "string",
+                    "maxLength": 6,
+                    "description": "6-digit verification code"
+                  }
+                },
+                "required": ["email", "code"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Email verified successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Account verified successfully"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid/expired code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "example": "Bad Request" },
+                    "title": { "type": "string", "example": "Verification Failed" },
+                    "detail": { "type": "string", "example": "Invalid or expired verification code" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/forgot-password": {
+      "post": {
+        "summary": "Forgot password",
+        "operationId": "forgotPassword",
+        "tags": ["Authentication"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "description": "User email address"
+                  }
+                },
+                "required": ["email"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password reset link sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "If the email exists, a password reset link has been sent"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "example": "Bad Request" },
+                    "title": { "type": "string", "example": "Failed" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/reset-password": {
+      "post": {
+        "summary": "Reset password",
+        "operationId": "resetPassword",
+        "tags": ["Authentication"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "description": "Password reset token from email"
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "minLength": 8,
+                    "description": "New password"
+                  }
+                },
+                "required": ["token", "newPassword"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password reset successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Password reset successful"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid/expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "example": "Bad Request" },
+                    "title": { "type": "string", "example": "Failed" },
+                    "detail": { "type": "string", "example": "Invalid or expired reset token" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/change-password": {
+      "post": {
+        "summary": "Change password",
+        "operationId": "changePassword",
+        "tags": ["Authentication"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "currentPassword": {
+                    "type": "string",
+                    "description": "Current password"
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "minLength": 8,
+                    "description": "New password"
+                  }
+                },
+                "required": ["currentPassword", "newPassword"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password changed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Password changed successfully"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Change password failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "example": "Bad Request" },
+                    "title": { "type": "string", "example": "Failed" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/mfa/enable": {
+      "post": {
+        "summary": "Enable Email OTP MFA",
+        "operationId": "enableMfa",
+        "tags": ["Authentication"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "MFA enabled successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Email OTP MFA enabled successfully"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "MFA already enabled or other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid/expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "example": "Unauthorized" },
+                    "title": { "type": "string", "example": "Authentication Failed" },
+                    "detail": { "type": "string", "example": "Invalid or expired token" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/mfa/verify-challenge": {
+      "post": {
+        "summary": "Verify MFA challenge",
+        "operationId": "verifyMfaChallenge",
+        "tags": ["Authentication"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "challengeId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "MFA challenge ID"
+                  },
+                  "otpCode": {
+                    "type": "string",
+                    "maxLength": 6,
+                    "description": "6-digit OTP code"
+                  }
+                },
+                "required": ["challengeId", "otpCode"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Challenge verified, new tokens issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": {
+                      "type": "string",
+                      "description": "New JWT access token"
+                    },
+                    "refreshToken": {
+                      "type": "string",
+                      "description": "New refresh token"
+                    },
+                    "mfaRequired": {
+                      "type": "boolean",
+                      "description": "Whether further MFA is required (false if verified)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid/expired/exhausted challenge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid OTP code or expired challenge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "example": "Unauthorized" },
+                    "title": { "type": "string", "example": "Authentication Failed" },
+                    "detail": { "type": "string", "example": "Invalid OTP code" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/mfa/resend-otp": {
+      "post": {
+        "summary": "Resend MFA OTP",
+        "operationId": "resendMfaOtp",
+        "tags": ["Authentication"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "challengeId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "MFA challenge ID"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "challengeId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "MFA challenge ID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OTP resent successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "OTP resent successfully"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid/expired/consumed challenge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Resend cooldown active",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string", "example": "Resend on cooldown - please wait 1 minute" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/mfa/disable/initiate": {
+      "post": {
+        "summary": "Initiate MFA disable",
+        "operationId": "initiateMfaDisable",
+        "tags": ["Authentication"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "MFA disable initiated, challenge ID returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "challengeId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "New DISABLE_MFA challenge ID"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "MFA not enabled or email not verified",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid/expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "example": "Unauthorized" },
+                    "title": { "type": "string", "example": "Authentication Failed" },
+                    "detail": { "type": "string", "example": "Invalid or expired token" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/mfa/disable": {
+      "post": {
+        "summary": "Verify MFA disable challenge",
+        "operationId": "disableMfa",
+        "tags": ["Authentication"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "challengeId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "DISABLE_MFA challenge ID"
+                  },
+                  "otpCode": {
+                    "type": "string",
+                    "maxLength": 6,
+                    "description": "6-digit OTP code"
+                  }
+                },
+                "required": ["challengeId", "otpCode"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "MFA disabled successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "MFA disabled successfully"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "MFA not enabled / invalid challenge / wrong purpose / max attempts exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid OTP code or expired/invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "example": "Unauthorized" },
+                    "title": { "type": "string", "example": "Authentication Failed" },
+                    "detail": { "type": "string", "example": "Invalid OTP code" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/profile": {
+      "post": {
+        "summary": "Create user profile",
+        "operationId": "createProfile",
+        "tags": ["User"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "firstName": {
+                    "type": "string",
+                    "description": "First name"
+                  },
+                  "lastName": {
+                    "type": "string",
+                    "description": "Last name"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "description": "Email address"
+                  },
+                  "phoneNumber": {
+                    "type": "string",
+                    "description": "Phone number"
+                  },
+                  "dateOfBirth": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Date of birth"
+                  },
+                  "address": {
+                    "type": "string",
+                    "description": "Street address"
+                  },
+                  "city": {
+                    "type": "string",
+                    "description": "City"
+                  },
+                  "state": {
+                    "type": "string",
+                    "description": "State or province"
+                  },
+                  "pincode": {
+                    "type": "string",
+                    "description": "Postal code"
+                  }
+                },
+                "required": ["firstName", "lastName", "email"]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Idempotency key for duplicate prevention"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Profile created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "description": "Profile ID"
+                    },
+                    "authUserId": {
+                      "type": "integer",
+                      "description": "Auth user ID"
+                    },
+                    "firstName": {
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string",
+                      "format": "email"
+                    },
+                    "phoneNumber": {
+                      "type": "string"
+                    },
+                    "dateOfBirth": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "city": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "pincode": {
+                      "type": "string"
+                    },
+                    "kycStatus": {
+                      "type": "string",
+                      "enum": ["PENDING", "UNDER_REVIEW", "APPROVED", "REJECTED"]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/profile": {
+      "get": {
+        "summary": "Get my profile",
+        "operationId": "getMyProfile",
+        "tags": ["User"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Profile retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "integer" },
+                    "authUserId": { "type": "integer" },
+                    "firstName": { "type": "string" },
+                    "lastName": { "type": "string" },
+                    "email": { "type": "string", "format": "email" },
+                    "phoneNumber": { "type": "string" },
+                    "dateOfBirth": { "type": "string", "format": "date" },
+                    "address": { "type": "string" },
+                    "city": { "type": "string" },
+                    "state": { "type": "string" },
+                    "pincode": { "type": "string" },
+                    "kycStatus": { "type": "string" },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update profile",
+        "operationId": "updateProfile",
+        "tags": ["User"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "All fields optional; null fields are ignored",
+                "properties": {
+                  "firstName": { "type": "string" },
+                  "lastName": { "type": "string" },
+                  "email": { "type": "string", "format": "email" },
+                  "phoneNumber": { "type": "string" },
+                  "address": { "type": "string" },
+                  "city": { "type": "string" },
+                  "state": { "type": "string" },
+                  "pincode": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Idempotency key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Profile updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "integer" },
+                    "authUserId": { "type": "integer" },
+                    "firstName": { "type": "string" },
+                    "lastName": { "type": "string" },
+                    "email": { "type": "string", "format": "email" },
+                    "phoneNumber": { "type": "string" },
+                    "dateOfBirth": { "type": "string", "format": "date" },
+                    "address": { "type": "string" },
+                    "city": { "type": "string" },
+                    "state": { "type": "string" },
+                    "pincode": { "type": "string" },
+                    "kycStatus": { "type": "string" },
+                    "updatedAt": { "type": "string", "format": "date-time" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/kyc-status/{userId}": {
+      "get": {
+        "summary": "Get KYC status (internal service call)",
+        "operationId": "getKycStatus",
+        "tags": ["User"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "User ID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "KYC status retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kycStatus": {
+                      "type": "string",
+                      "enum": ["PENDING", "UNDER_REVIEW", "APPROVED", "REJECTED"]
+                    },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/beneficiaries/verified/{userId}": {
+      "get": {
+        "summary": "Check verified beneficiary (internal service call)",
+        "operationId": "hasVerifiedBeneficiary",
+        "tags": ["User"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "User ID"
+            }
+          },
+          {
+            "name": "accountNumber",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Account number"
+            }
+          },
+          {
+            "name": "ifscCode",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "IFSC code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified beneficiary check result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verified": {
+                      "type": "boolean",
+                      "description": "Whether beneficiary is verified"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/kyc/status": {
+      "get": {
+        "summary": "Get my KYC status",
+        "operationId": "getMyKycStatus",
+        "tags": ["User"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "KYC status retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kycStatus": {
+                      "type": "string",
+                      "enum": ["PENDING", "UNDER_REVIEW", "APPROVED", "REJECTED"]
+                    },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/kyc/upload": {
+      "post": {
+        "summary": "Upload KYC document",
+        "operationId": "uploadKycDocument",
+        "tags": ["User"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "documentType": {
+                    "type": "string",
+                    "enum": ["PAN_CARD", "AADHAAR_CARD", "PASSPORT", "DRIVING_LICENSE", "VOTER_ID"],
+                    "description": "Type of KYC document"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "KYC document file"
+                  }
+                },
+                "required": ["documentType", "file"]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Idempotency key"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Document uploaded successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "documentType": {
+                      "type": "string",
+                      "enum": ["PAN_CARD", "AADHAAR_CARD", "PASSPORT", "DRIVING_LICENSE", "VOTER_ID"]
+                    },
+                    "fileName": {
+                      "type": "string",
+                      "description": "Original file name"
+                    },
+                    "contentType": {
+                      "type": "string",
+                      "description": "MIME type"
+                    },
+                    "fileSize": {
+                      "type": "integer",
+                      "description": "File size in bytes"
+                    },
+                    "s3Key": {
+                      "type": "string",
+                      "description": "S3 object key for the uploaded document"
+                    },
+                    "kycStatus": {
+                      "type": "string",
+                      "enum": ["PENDING", "UNDER_REVIEW", "APPROVED", "REJECTED"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid file type/size or KYC already approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Document type already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/kyc/my-documents": {
+      "get": {
+        "summary": "Get my KYC documents",
+        "operationId": "getMyDocuments",
+        "tags": ["User"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Documents retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": { "type": "integer" },
+                      "documentType": {
+                        "type": "string",
+                        "enum": ["PAN_CARD", "AADHAAR_CARD", "PASSPORT", "DRIVING_LICENSE", "VOTER_ID"]
+                      },
+                      "fileName": { "type": "string" },
+                      "contentType": { "type": "string" },
+                      "fileSize": { "type": "integer" },
+                      "createdAt": { "type": "string", "format": "date-time" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/kyc/document-url/{documentId}": {
+      "get": {
+        "summary": "Generate pre-signed URL for document download",
+        "operationId": "getDocumentUrl",
+        "tags": ["User"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "KYC document ID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pre-signed URL generated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "presignedUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "15-minute expiry pre-signed S3 URL"
+                    },
+                    "expiresIn": {
+                      "type": "string",
+                      "enum": ["15 minutes"],
+                      "description": "URL expiration time"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/admin/pending": {
+      "get": {
+        "summary": "Admin: List pending KYC users",
+        "operationId": "getPendingKycUsers",
+        "tags": ["User", "Admin"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "kycManager": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of pending KYC users retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": { "type": "integer" },
+                      "authUserId": { "type": "integer" },
+                      "firstName": { "type": "string" },
+                      "lastName": { "type": "string" },
+                      "email": { "type": "string", "format": "email" },
+                      "kycStatus": {
+                        "type": "string",
+                        "enum": ["PENDING", "UNDER_REVIEW", "APPROVED", "REJECTED"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/admin/users": {
+      "get": {
+        "summary": "Admin: List users by KYC status",
+        "operationId": "getUsersByStatus",
+        "tags": ["User", "Admin"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "kycManager": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["PENDING", "UNDER_REVIEW", "APPROVED", "REJECTED"],
+              "description": "KYC status filter"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Users retrieved by status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": { "type": "integer" },
+                      "authUserId": { "type": "integer" },
+                      "firstName": { "type": "string" },
+                      "lastName": { "type": "string" },
+                      "email": { "type": "string", "format": "email" },
+                      "kycStatus": {
+                        "type": "string",
+                        "enum": ["PENDING", "UNDER_REVIEW", "APPROVED", "REJECTED"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/admin/review/{userId}": {
+      "post": {
+        "summary": "Admin: Review KYC case",
+        "operationId": "reviewKyc",
+        "tags": ["User", "Admin"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "anyOf": [
+              {
+                "roles": ["KYC_MANAGER"]
+              },
+              {
+                "roles": ["ADMIN"]
+              }
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "User ID"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["APPROVED", "REJECTED"],
+                    "description": "KYC decision status"
+                  }
+                },
+                "required": ["status"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "KYC case reviewed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "KYC approved successfully"
+                    },
+                    "userProfile": {
+                      "type": "object",
+                      "description": "Updated user profile"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid status or not UNDER_REVIEW",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not authorized (must be KYC_MANAGER or ADMIN, and not the reviewing officer)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "example": "Forbidden" },
+                    "title": { "type": "string", "example": "Forbidden" },
+                    "detail": { "type": "string", "example": "Separation of duties violation: manager cannot approve own review" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/create": {
+      "post": {
+        "summary": "Create account",
+        "operationId": "createAccount",
+        "tags": ["Account"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "accountType": {
+                    "type": "string",
+                    "enum": ["SAVINGS", "CURRENT"],
+                    "description": "Account type"
+                  },
+                  "initialDeposit": {
+                    "type": "number",
+                    "description": "Initial deposit amount",
+                    "minimum": 1000
+                  }
+                },
+                "required": ["accountType", "initialDeposit"]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Idempotency key"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Account created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "integer" },
+                    "accountNumber": {
+                      "type": "string",
+                      "pattern": "CITI[0-9]{14}"
+                    },
+                    "authUserId": { "type": "integer" },
+                    "accountType": {
+                      "type": "string",
+                      "enum": ["SAVINGS", "CURRENT"]
+                    },
+                    "balance": {
+                      "type": "string",
+                      "format": "decimal"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["ACTIVE", "CLOSED"]
+                    },
+                    "isDefault": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Account type already exists for user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "KYC not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Initial deposit below minimum",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string", "example": "SAVINGS minimum is 1000, CURRENT minimum is 5000" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/my-accounts": {
+      "get": {
+        "summary": "Get my accounts",
+        "operationId": "getMyAccounts",
+        "tags": ["Account"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Accounts retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": { "type": "integer" },
+                      "accountNumber": {
+                        "type": "string",
+                        "pattern": "CITI[0-9]{14}"
+                      },
+                      "accountType": {
+                        "type": "string",
+                        "enum": ["SAVINGS", "CURRENT"]
+                      },
+                      "balance": {
+                        "type": "string",
+                        "format": "decimal"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": ["ACTIVE", "CLOSED"]
+                      },
+                      "isDefault": {
+                        "type": "boolean"
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/deposit": {
+      "post": {
+        "summary": "Deposit money",
+        "operationId": "deposit",
+        "tags": ["Account"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "accNo": {
+                    "type": "string",
+                    "pattern": "CITI[0-9]{14}",
+                    "description": "Account number"
+                  },
+                  "amount": {
+                    "type": "number",
+                    "description": "Deposit amount",
+                    "minimum": 0.01
+                  },
+                  "txnRef": {
+                    "type": "string",
+                    "description": "Transaction reference ID"
+                  }
+                },
+                "required": ["accNo", "amount"]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Idempotency key for duplicate prevention"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deposit successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Deposit successful"
+                    },
+                    "accountNumber": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string", "example": "Not Found" },
+                    "detail": { "type": "string", "example": "Account not found: CITI000000000001" }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Unauthorized - not your account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate transaction reference",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Amount must be positive or insufficient balance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/withdraw": {
+      "post": {
+        "summary": "Withdraw money",
+        "operationId": "withdraw",
+        "tags": ["Account"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "accNo": {
+                    "type": "string",
+                    "pattern": "CITI[0-9]{14}",
+                    "description": "Account number"
+                  },
+                  "amount": {
+                    "type": "number",
+                    "description": "Withdrawal amount",
+                    "minimum": 0.01
+                  },
+                  "txnRef": {
+                    "type": "string",
+                    "description": "Transaction reference ID"
+                  }
+                },
+                "required": ["accNo", "amount"]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Idempotency key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Withdrawal successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Withdrawal successful"
+                    },
+                    "accountNumber": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string", "example": "Not Found" },
+                    "detail": { "type": "string", "example": "Account not found" }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate transaction reference",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Insufficient balance or below minimum balance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/balance/{accNo}": {
+      "get": {
+        "summary": "Get account balance",
+        "operationId": "getBalance",
+        "tags": ["Account"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "accNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "CITI[0-9]{14}"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Balance retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Balance fetched"
+                    },
+                    "data": {
+                      "type": "string",
+                      "format": "decimal",
+                      "example": "15000.00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string", "example": "Not Found" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/mini-statement/{accNo}": {
+      "get": {
+        "summary": "Get mini statement (last 10 transactions)",
+        "operationId": "getMiniStatement",
+        "tags": ["Account"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "accNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "CITI[0-9]{14}"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mini statement retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Mini statement fetched"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "integer" },
+                          "accountNumber": { "type": "string" },
+                          "transactionType": {
+                            "type": "string",
+                            "enum": ["DEBIT", "CREDIT"]
+                          },
+                          "amount": {
+                            "type": "string",
+                            "format": "decimal"
+                          },
+                          "balanceAfterTxn": {
+                            "type": "string",
+                            "format": "decimal"
+                          },
+                          "txnRef": {
+                            "type": "string",
+                            "description": "Transaction reference"
+                          },
+                          "description": {
+                            "type": "string",
+                            "description": "Transaction description"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/statement/{accNo}": {
+      "get": {
+        "summary": "Get full statement (paginated)",
+        "operationId": "getStatement",
+        "tags": ["Account"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "accNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "CITI[0-9]{14}"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "description": "Zero-indexed page number"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "maximum": 100,
+              "description": "Page size (max 100)"
+            }
+          },
+          {
+            "name": "startDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Start date (inclusive, requires endDate)"
+            }
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "End date (inclusive, requires startDate)"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Statement retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Statement fetched"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": { "type": "integer" },
+                              "accountNumber": { "type": "string" },
+                              "transactionType": {
+                                "type": "string",
+                                "enum": ["DEBIT", "CREDIT"]
+                              },
+                              "amount": {
+                                "type": "string",
+                                "format": "decimal"
+                              },
+                              "balanceAfterTxn": {
+                                "type": "string",
+                                "format": "decimal"
+                              },
+                              "txnRef": {
+                                "type": "string",
+                                "description": "Transaction reference"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        },
+                        "page": {
+                          "type": "integer",
+                          "description": "Current page number"
+                        },
+                        "size": {
+                          "type": "integer",
+                          "description": "Page size"
+                        },
+                        "totalElements": {
+                          "type": "integer",
+                          "description": "Total number of elements"
+                        },
+                        "totalPages": {
+                          "type": "integer",
+                          "description": "Total number of pages"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/validate-transfer": {
+      "get": {
+        "summary": "Validate transfer (internal service call)",
+        "operationId": "validateTransfer",
+        "tags": ["Account", "Internal"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "accNo",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "CITI[0-9]{14}"
+            }
+          },
+          {
+            "name": "amount",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "decimal",
+              "description": "Transfer amount"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transfer validated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "description": "Validation passed"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string", "example": "Not Found" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Insufficient balance or below minimum",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{accNo}/close": {
+      "post": {
+        "summary": "Close account",
+        "operationId": "closeAccount",
+        "tags": ["Account"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ledgerBalance": {
+                    "type": "number",
+                    "description": "Must be zero",
+                    "minimum": 0,
+                    "maximum": 0
+                  },
+                  "availableBalance": {
+                    "type": "number",
+                    "description": "Must be zero (no active holds)",
+                    "minimum": 0,
+                    "maximum": 0
+                  }
+                },
+                "required": ["ledgerBalance", "availableBalance"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Account closed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Account closed successfully"
+                    },
+                    "accountNumber": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string", "example": "Not Found" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not owner or pre-conditions not met",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{accNo}/available-balance": {
+      "get": {
+        "summary": "Get available balance",
+        "operationId": "getAvailableBalance",
+        "tags": ["Account"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "accNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "CITI[0-9]{14}"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Available balance retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Available balance fetched"
+                    },
+                    "data": {
+                      "type": "string",
+                      "format": "decimal",
+                      "example": "15000.00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string", "example": "Not Found" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/holds": {
+      "post": {
+        "summary": "Create authorization hold",
+        "operationId": "createHold",
+        "tags": ["Account", "Hold"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "accountNumber": {
+                    "type": "string",
+                    "pattern": "CITI[0-9]{14}",
+                    "description": "Account number"
+                  },
+                  "amount": {
+                    "type": "number",
+                    "description": "Hold amount"
+                  },
+                  "idempotencyRef": {
+                    "type": "string",
+                    "description": "Idempotency reference"
+                  }
+                },
+                "required": ["accountNumber", "amount"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hold created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "response": {
+                      "type": "object",
+                      "properties": {
+                        "holdId": { "type": "string" },
+                        "reservedAmount": { "type": "number" },
+                        "status": {
+                          "type": "string",
+                          "enum": ["ACTIVE", "CAPTURED", "RELEASED"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/holds/capture": {
+      "post": {
+        "summary": "Capture hold",
+        "operationId": "captureHold",
+        "tags": ["Account", "Hold"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "idempotencyRef",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Hold idempotency reference"
+            }
+          },
+          {
+            "name": "businessTransactionRef",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Business transaction reference"
+            }
+          },
+          {
+            "name": "captureAmount",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Optional capture amount (full hold if not specified)"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hold captured successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "response": {
+                      "type": "object",
+                      "properties": {
+                        "holdId": { "type": "string" },
+                        "reservedAmount": { "type": "number" },
+                        "status": {
+                          "type": "string",
+                          "enum": ["ACTIVE", "CAPTURED", "RELEASED"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/holds/release": {
+      "post": {
+        "summary": "Release hold",
+        "operationId": "releaseHold",
+        "tags": ["Account", "Hold"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "idempotencyRef",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Hold idempotency reference"
+            }
+          },
+          {
+            "name": "releaseReason",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Reason for releasing the hold"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hold released successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "response": {
+                      "type": "object",
+                      "properties": {
+                        "holdId": { "type": "string" },
+                        "reservedAmount": { "type": "number" },
+                        "status": {
+                          "type": "string",
+                          "enum": ["ACTIVE", "CAPTURED", "RELEASED"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/holds/{idempotencyRef}": {
+      "get": {
+        "summary": "Get hold details",
+        "operationId": "getHold",
+        "tags": ["Account", "Hold"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "idempotencyRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Hold idempotency reference"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hold details retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "holdId": { "type": "string" },
+                    "accountNumber": { "type": "string" },
+                    "amount": { "type": "number" },
+                    "status": {
+                      "type": "string",
+                      "enum": ["ACTIVE", "CAPTURED", "RELEASED"]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/holds/account/{accountNumber}": {
+      "get": {
+        "summary": "Get all active holds for account",
+        "operationId": "getAccountHolds",
+        "tags": ["Account", "Hold"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "accountNumber",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "CITI[0-9]{14}"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account holds retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "holdId": { "type": "string" },
+                      "amount": { "type": "number" },
+                      "status": {
+                        "type": "string",
+                        "enum": ["ACTIVE", "CAPTURED", "RELEASED"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/holds/account/{accountNumber}/sum": {
+      "get": {
+        "summary": "Get active holds sum",
+        "operationId": "getActiveHoldsSum",
+        "tags": ["Account", "Hold"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "accountNumber",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "CITI[0-9]{14}"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active holds sum retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sum": {
+                      "type": "string",
+                      "format": "decimal",
+                      "description": "Total active holds amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/nominees": {
+      "post": {
+        "summary": "Add or update nominee",
+        "operationId": "addNominee",
+        "tags": ["Account", "Nominee"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "accountNumber": {
+                    "type": "string",
+                    "pattern": "CITI[0-9]{14}",
+                    "description": "Account number"
+                  },
+                  "nomineeName": {
+                    "type": "string",
+                    "description": "Nominee name"
+                  },
+                  "relationship": {
+                    "type": "string",
+                    "description": "Relationship to account holder"
+                  },
+                  "isPrimary": {
+                    "type": "boolean",
+                    "description": "Whether primary nominee"
+                  }
+                },
+                "required": ["accountNumber", "nomineeName"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Nominee added/updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "response": {
+                      "type": "object",
+                      "properties": {
+                        "nomineeId": { "type": "integer" },
+                        "accountNumber": { "type": "string" },
+                        "nomineeName": { "type": "string" },
+                        "relationship": { "type": "string" },
+                        "isPrimary": { "type": "boolean" },
+                        "isActive": { "type": "boolean" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/nominees/{accountNumber}": {
+      "get": {
+        "summary": "Get active nominee",
+        "operationId": "getNominee",
+        "tags": ["Account", "Nominee"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "accountNumber",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "CITI[0-9]{14}"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active nominee retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "nomineeId": { "type": "integer" },
+                    "accountNumber": { "type": "string" },
+                    "nomineeName": { "type": "string" },
+                    "relationship": { "type": "string" },
+                    "isPrimary": { "type": "boolean" },
+                    "isActive": { "type": "boolean" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/nominees/{accountNumber}/all": {
+      "get": {
+        "summary": "Get all nominees (including inactive)",
+        "operationId": "getAllNominees",
+        "tags": ["Account", "Nominee"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "accountNumber",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "CITI[0-9]{14}"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All nominees retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "nomineeId": { "type": "integer" },
+                      "accountNumber": { "type": "string" },
+                      "nomineeName": { "type": "string" },
+                      "relationship": { "type": "string" },
+                      "isPrimary": { "type": "boolean" },
+                      "isActive": { "type": "boolean" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/nominees/{accountNumber}": {
+      "delete": {
+        "summary": "Remove nominee",
+        "operationId": "removeNominee",
+        "tags": ["Account", "Nominee"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "accountNumber",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "CITI[0-9]{14}"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nominee removed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Nominee removed successfully"
+                    },
+                    "accountNumber": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transaction/transfer": {
+      "post": {
+        "summary": "Initiate fund transfer",
+        "operationId": "initiateTransfer",
+        "tags": ["Transaction"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fromAccount": {
+                    "type": "string",
+                    "pattern": "CITI[0-9]{14}",
+                    "description": "Source account number"
+                  },
+                  "toAccount": {
+                    "type": "string",
+                    "pattern": "CITI[0-9]{14}",
+                    "description": "Destination account number"
+                  },
+                  "amount": {
+                    "type": "number",
+                    "description": "Transfer amount",
+                    "minimum": 0.01
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": ["TRANSFER"],
+                    "description": "Transaction type"
+                  }
+                },
+                "required": ["fromAccount", "toAccount", "amount"]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client-provided idempotency key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transfer initiated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Transfer initiated successfully"
+                    },
+                    "data": {
+                      "type": "string",
+                      "description": "Transaction reference (txnRef)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string", "example": "Duplicate idempotency key - existing transaction returned" }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Insufficient balance, daily limit exceeded, or KYC not complete",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "detail": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "From account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string", "example": "Not Found" },
+                    "detail": { "type": "string", "example": "From account not found: CITI000000000001" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transaction/status/{txnRef}": {
+      "get": {
+        "summary": "Get transaction status",
+        "operationId": "getTransactionStatus",
+        "tags": ["Transaction"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "txnRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Transaction reference"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transaction status retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Status fetched"
+                    },
+                    "data": {
+                      "type": "string",
+                      "enum": ["INITIATED", "DEBIT_SUCCESS", "CREDIT_SUCCESS", "FAILED", "REVERSED"],
+                      "description": "Current transaction status"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transaction/{txnRef}": {
+      "get": {
+        "summary": "Get transaction details",
+        "operationId": "getTransactionByRef",
+        "tags": ["Transaction"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "txnRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Transaction reference ID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transaction details retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "txnId": {
+                      "type": "string",
+                      "description": "Transaction ID"
+                    },
+                    "fromAccount": {
+                      "type": "string",
+                      "pattern": "CITI[0-9]{14}"
+                    },
+                    "toAccount": {
+                      "type": "string",
+                      "pattern": "CITI[0-9]{14}"
+                    },
+                    "amount": {
+                      "type": "string",
+                      "format": "decimal"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["INITIATED", "DEBIT_SUCCESS", "CREDIT_SUCCESS", "FAILED", "REVERSED"]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transaction/history": {
+      "get": {
+        "summary": "Get transaction history",
+        "operationId": "getTransactionHistory",
+        "tags": ["Transaction"],
+        "security": [
+          {
+            "bearerAuth": [],
+            "customer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["INITIATED", "CREDIT_SUCCESS", "FAILED", "REVERSED"],
+              "description": "Filter by status (optional)"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "description": "Zero-indexed page number"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "maximum": 100,
+              "description": "Page size (max 100)"
+            }
+          },
+          {
+            "name": "startDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Start date for filtering (optional)"
+            }
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "End date for filtering (optional)"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transaction history retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "content": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "txnId": {
+                            "type": "string",
+                            "description": "Transaction ID"
+                          },
+                          "fromAccount": {
+                            "type": "string",
+                            "pattern": "CITI[0-9]{14}"
+                          },
+                          "toAccount": {
+                            "type": "string",
+                            "pattern": "CITI[0-9]{14}"
+                          },
+                          "amount": {
+                            "type": "string",
+                            "format": "decimal"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["INITIATED", "DEBIT_SUCCESS", "CREDIT_SUCCESS", "FAILED", "REVERSED"]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "description": "Current page number"
+                    },
+                    "size": {
+                      "type": "integer",
+                      "description": "Page size"
+                    },
+                    "totalElements": {
+                      "type": "integer",
+                      "description": "Total number of transactions"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "description": "Total number of pages"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notification/debug/mail": {
+      "get": {
+        "summary": "Test SMTP mail connection",
+        "operationId": "testMailConnection",
+        "tags": ["Notification", "Debug"],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "SMTP connection test result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "example": "SMTP CONNECTION SUCCESS"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "AccountResponse": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "accountNumber": { "type": "string", "pattern": "CITI[0-9]{14}" },
+          "authUserId": { "type": "integer" },
+          "accountType": { "type": "string", "enum": ["SAVINGS", "CURRENT"] },
+          "balance": { "type": "string", "format": "decimal" },
+          "status": { "type": "string", "enum": ["ACTIVE", "CLOSED"] },
+          "isDefault": { "type": "boolean" },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "TransactionResponse": {
+        "type": "object",
+        "properties": {
+          "txnId": { "type": "string" },
+          "fromAccount": { "type": "string", "pattern": "CITI[0-9]{14}" },
+          "toAccount": { "type": "string", "pattern": "CITI[0-9]{14}" },
+          "amount": { "type": "string", "format": "decimal" },
+          "status": {
+            "type": "string",
+            "enum": ["INITIATED", "DEBIT_SUCCESS", "CREDIT_SUCCESS", "FAILED", "REVERSED"]
+          },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "allOf": [
+          {
+            "required": ["type", "title", "detail", "status", "instance"]
+          },
+          {
+            "properties": {
+              "type": {
+                "type": "string",
+                "description": "Error type (RFC 9457)"
+              },
+              "title": {
+                "type": "string",
+                "description": "Short error summary"
+              },
+              "detail": {
+                "type": "string",
+                "description": "Human-readable explanation"
+              },
+              "status": {
+                "type": "integer",
+                "description": "HTTP status code"
+              },
+              "instance": {
+                "type": "string",
+                "description": "URI identifying the specific occurrence of the problem"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Authentication",
+      "description": "Auth service endpoints: register, login, MFA, password management"
+    },
+    {
+      "name": "User",
+      "description": "User service endpoints: profile, KYC, admin operations"
+    },
+    {
+      "name": "Account",
+      "description": "Account service endpoints: accounts, balances, statements, holds, nominees"
+    },
+    {
+      "name": "Transaction",
+      "description": "Transaction service endpoints: transfers, status, history"
+    },
+    {
+      "name": "Hold",
+      "description": "Account hold management: creation, capture, release"
+    },
+    {
+      "name": "Nominee",
+      "description": "Nominee management for accounts"
+    },
+    {
+      "name": "Notification",
+      "description": "Notification service endpoints and debug"
+    },
+    {
+      "name": "Internal",
+      "description": "Internal service calls and validation endpoints"
+    },
+    {
+      "name": "Admin",
+      "description": "Administrative endpoints requiring KYC_MANAGER or ADMIN roles"
+    }
+  ]
+}

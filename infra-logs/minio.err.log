@@ -8,3 +8,65 @@ WebUI: http://127.0.0.1:9001
 
 Docs: https://docs.min.io
 WARN: Detected default credentials 'minioadmin:minioadmin', we recommend that you change these values with 'MINIO_ROOT_USER' and 'MINIO_ROOT_PASSWORD' environment variables
+INFO: IAM refresh took (duration: 7.27s)
+INFO: IAM refresh took (duration: 5.05s)
+INFO: listAllIAMConfigItems took 5.17s with contents:
+
+INFO: IAM refresh took (duration: 5.73s)
+INFO: IAM refresh took (duration: 5.31s)
+
+API: SYSTEM.storage
+Time: 22:54:24 UTC 12/18/2026
+DeploymentID: c65affcd-f36a-4bae-909d-4c650a5c8ec7
+Error: node(127.0.0.1:9000): taking drive C:\minio\data offline: unable to write+read for 1m21.394s (*errors.errorString)
+       4: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\internal\logger\logger.go:261:logger.LogAlwaysIf()
+       3: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\cmd\logging.go:164:cmd.storageLogAlwaysIf()
+       2: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\cmd\xl-storage-disk-id-check.go:1017:cmd.(*xlStorageDiskIDCheck).monitorDiskWritable.func1.1()
+       1: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\cmd\xl-storage-disk-id-check.go:1037:cmd.(*xlStorageDiskIDCheck).monitorDiskWritable.func1.2()
+
+API: SYSTEM.scanner
+Time: 22:54:25 UTC 12/18/2026
+DeploymentID: c65affcd-f36a-4bae-909d-4c650a5c8ec7
+Error: Storage resources are insufficient for the write operation .minio.sys/buckets/.usage.json (cmd.InsufficientWriteQuorum)
+       4: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\internal\logger\logonce.go:118:logger.(*logOnceType).logOnceIf()
+       3: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\internal\logger\logonce.go:149:logger.LogOnceIf()
+       2: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\cmd\logging.go:140:cmd.scannerLogOnceIf()
+       1: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\cmd\data-usage.go:59:cmd.storeDataUsageInBackend()
+
+API: SYSTEM.scanner
+Time: 22:54:25 UTC 12/18/2026
+DeploymentID: c65affcd-f36a-4bae-909d-4c650a5c8ec7
+Error: Storage resources are insufficient for the write operation .minio.sys/buckets/.bloomcycle.bin, Object buckets/.bloomcycle.bin (*fmt.wrapError)
+       4: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\internal\logger\logger.go:271:logger.LogIf()
+       3: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\cmd\logging.go:136:cmd.scannerLogIf()
+       2: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\cmd\data-scanner.go:227:cmd.runDataScanner()
+       1: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\cmd\data-scanner.go:80:cmd.initDataScanner.func1()
+node(127.0.0.1:9000): Read/Write/Delete successful, bringing drive C:\minio\data online
+
+API: SYSTEM.storage
+Time: 00:45:55 UTC 12/19/2026
+DeploymentID: c65affcd-f36a-4bae-909d-4c650a5c8ec7
+Error: node(127.0.0.1:9000): taking drive C:\minio\data offline: unable to write+read for 1m20.634s (*errors.errorString)
+       4: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\internal\logger\logger.go:261:logger.LogAlwaysIf()
+       3: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\cmd\logging.go:164:cmd.storageLogAlwaysIf()
+       2: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\cmd\xl-storage-disk-id-check.go:1017:cmd.(*xlStorageDiskIDCheck).monitorDiskWritable.func1.1()
+       1: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\cmd\xl-storage-disk-id-check.go:1037:cmd.(*xlStorageDiskIDCheck).monitorDiskWritable.func1.2()
+
+API: SYSTEM.scanner
+Time: 00:45:56 UTC 12/19/2026
+DeploymentID: c65affcd-f36a-4bae-909d-4c650a5c8ec7
+Error: Storage resources are insufficient for the write operation .minio.sys/buckets/.bloomcycle.bin, Object buckets/.bloomcycle.bin (*fmt.wrapError)
+       4: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\internal\logger\logger.go:271:logger.LogIf()
+       3: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\cmd\logging.go:136:cmd.scannerLogIf()
+       2: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\cmd\data-scanner.go:227:cmd.runDataScanner()
+       1: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\cmd\data-scanner.go:80:cmd.initDataScanner.func1()
+
+API: SYSTEM.scanner
+Time: 00:45:56 UTC 12/19/2026
+DeploymentID: c65affcd-f36a-4bae-909d-4c650a5c8ec7
+Error: Storage resources are insufficient for the write operation .minio.sys/buckets/.usage.json (cmd.InsufficientWriteQuorum)
+       4: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\internal\logger\logonce.go:118:logger.(*logOnceType).logOnceIf()
+       3: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\internal\logger\logonce.go:149:logger.LogOnceIf()
+       2: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\cmd\logging.go:140:cmd.scannerLogOnceIf()
+       1: C:\Users\nitis\go\pkg\mod\github.com\minio\minio@v0.0.0-20260212201848-7aac2a2c5b7c\cmd\data-usage.go:59:cmd.storeDataUsageInBackend()
+node(127.0.0.1:9000): Read/Write/Delete successful, bringing drive C:\minio\data online

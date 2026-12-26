@@ -52,6 +52,14 @@ This document defines the comprehensive Role-Based Access Control (RBAC) archite
 - **In Scope**: All CitiCore microservices, APIs, data access, administrative functions
 - **Out of Scope**: Infrastructure-level access (Kubernetes, database, network), third-party integrations
 
+**Note on JWT Authentication:**
+- CitiCore uses JWT access tokens with 15-minute expiry (DEC-006)
+- JWT claims include authorities/permissions for RBAC enforcement
+- Stateless authentication via Spring Security filter chain
+- JWT validation performed by JwtAuthenticationFilter in each service
+- No token introspection endpoint - introspection not implemented
+- Refresh token flow: /auth/refresh-token endpoint issues new access token
+
 ---
 
 ## 2. Role Definitions

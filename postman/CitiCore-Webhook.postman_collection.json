@@ -1,0 +1,583 @@
+{
+  "info": {
+    "name": "CitiCore Webhook Collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "CitiCore GitHub Webhook Integration Testing Collection - v1.0\n\nTests GitHub webhook security and distributed configuration refresh.\n\n**Prerequisites:**\n1. Start webhook reverse proxy: python .\\CitiCoreWebhookProxy.py\n2. Configure GitHub webhook with Cloudflare Tunnel URL\n3. Set CONFIG_WEBHOOK_SECRET in environment\n4. Ensure Config Server is running on port 8888\n\n**Important Webhook Testing Limitation:**\n- A synthetic Postman push payload does not modify the actual Git repository\n- A successful webhook response proves request processing\n- Kafka refresh events prove event publication and delivery when independently observed\n- An acknowledgement proves the corresponding Bus acknowledgement was generated\n- `Keys refreshed []` can be valid when no effective property changed\n\nDo not claim a successful dynamic configuration update unless the actual Git revision and effective runtime property change have been verified.",
+    "version": {
+      "major": 1,
+      "minor": 0,
+      "patch": 0
+    },
+    "contact": {
+      "name": "CitiCore Engineering Team"
+    }
+  },
+  "item": [
+    {
+      "name": "01 - Local Connectivity",
+      "description": "Test local reverse proxy connectivity to Config Server",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Hub-Signature-256",
+            "value": "sha256=test-signature-for-local-testing"
+          },
+          {
+            "key": "X-GitHub-Event",
+            "value": "ping"
+          },
+          {
+            "key": "X-GitHub-Delivery",
+            "value": "test-delivery-001"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"repository\":{\"full_name\":\"user/citicore-config\"},\"ref\":\"refs/heads/main\",\"commits\":[]}"
+        },
+        "url": {
+          "raw": "http://localhost:8889/actuator/webhook",
+          "host": ["localhost"],
+          "path": ["actuator", "webhook"]
+        }
+      }
+    },
+    {
+      "name": "02 - HMAC Authentication",
+      "description": "Test valid HMAC signature with correct secret",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Hub-Signature-256",
+            "value": "sha256=953e2e8e5e6e5a7f8e2e8e5e6e5a7f8e2e8e5e6e5a7f8e2e8e5e6e5a7f8e2e"
+          },
+          {
+            "key": "X-GitHub-Event",
+            "value": "ping"
+          },
+          {
+            "key": "X-GitHub-Delivery",
+            "value": "test-delivery-002"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"repository\":{\"full_name\":\"user/citicore-config\"},\"ref\":\"refs/heads/main\",\"commits\":[]}"
+        },
+        "url": {
+          "raw": "http://localhost:8889/actuator/webhook",
+          "host": ["localhost"],
+          "path": ["actuator", "webhook"]
+        }
+      }
+    },
+    {
+      "name": "03 - Missing Signature",
+      "description": "Test webhook rejection when X-Hub-Signature-256 header is missing",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-GitHub-Event",
+            "value": "ping"
+          },
+          {
+            "key": "X-GitHub-Delivery",
+            "value": "test-delivery-003"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"repository\":{\"full_name\":\"user/citicore-config\"},\"ref\":\"refs/heads/main\",\"commits\":[]}"
+        },
+        "url": {
+          "raw": "http://localhost:8889/actuator/webhook",
+          "host": ["localhost"],
+          "path": ["actuator", "webhook"]
+        }
+      }
+    },
+    {
+      "name": "04 - Invalid Signature",
+      "description": "Test webhook rejection with incorrect HMAC signature",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Hub-Signature-256",
+            "value": "sha256=invalid-signature-that-is-wrong"
+          },
+          {
+            "key": "X-GitHub-Event",
+            "value": "ping"
+          },
+          {
+            "key": "X-GitHub-Delivery",
+            "value": "test-delivery-004"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"repository\":{\"full_name\":\"user/citicore-config\"},\"ref\":\"refs/heads/main\",\"commits\":[]}"
+        },
+        "url": {
+          "raw": "http://localhost:8889/actuator/webhook",
+          "host": ["localhost"],
+          "path": ["actuator", "webhook"]
+        }
+      }
+    },
+    {
+      "name": "05 - Malformed Signature",
+      "description": "Test webhook with malformed signature header",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Hub-Signature-256",
+            "value": "this-is-not-a-valid-sha256-signature"
+          },
+          {
+            "key": "X-GitHub-Event",
+            "value": "ping"
+          },
+          {
+            "key": "X-GitHub-Delivery",
+            "value": "test-delivery-005"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"repository\":{\"full_name\":\"user/citicore-config\"},\"ref\":\"refs/heads/main\",\"commits\":[]}"
+        },
+        "url": {
+          "raw": "http://localhost:8889/actuator/webhook",
+          "host": ["localhost"],
+          "path": ["actuator", "webhook"]
+        }
+      }
+    },
+    {
+      "name": "06 - Repository Validation",
+      "description": "Test webhook rejection for unexpected repository name",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Hub-Signature-256",
+            "value": "sha256=correct-signature-but-wrong-repo"
+          },
+          {
+            "key": "X-GitHub-Event",
+            "value": "push"
+          },
+          {
+            "key": "X-GitHub-Delivery",
+            "value": "test-delivery-006"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"repository\":{\"full_name\":\"other/repo\"},\"ref\":\"refs/heads/main\",\"commits\":[]}"
+        },
+        "url": {
+          "raw": "http://localhost:8889/actuator/webhook",
+          "host": ["localhost"],
+          "path": ["actuator", "webhook"]
+        }
+      }
+    },
+    {
+      "name": "07 - Branch Validation",
+      "description": "Test webhook rejection for push to wrong branch",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Hub-Signature-256",
+            "value": "sha256=correct-signature"
+          },
+          {
+            "key": "X-GitHub-Event",
+            "value": "push"
+          },
+          {
+            "key": "X-GitHub-Delivery",
+            "value": "test-delivery-007"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"repository\":{\"full_name\":\"user/citicore-config\"},\"ref\":\"refs/heads/staging\",\"commits\":[]}"
+        },
+        "url": {
+          "raw": "http://localhost:8889/actuator/webhook",
+          "host": ["localhost"],
+          "path": ["actuator", "webhook"]
+        }
+      }
+    },
+    {
+      "name": "08 - Unsupported Event Type",
+      "description": "Test webhook ignoring non-push events (e.g., pull_request)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Hub-Signature-256",
+            "value": "sha256=correct-signature"
+          },
+          {
+            "key": "X-GitHub-Event",
+            "value": "pull_request"
+          },
+          {
+            "key": "X-GitHub-Delivery",
+            "value": "test-delivery-008"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"repository\":{\"full_name\":\"user/citicore-config\"},\"action\":\"opened\",\"pull_request\":{\"id\":1},\"commits\":[]}"
+        },
+        "url": {
+          "raw": "http://localhost:8889/actuator/webhook",
+          "host": ["localhost"],
+          "path": ["actuator", "webhook"]
+        }
+      }
+    },
+    {
+      "name": "09 - Malformed JSON",
+      "description": "Test webhook with malformed JSON payload",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Hub-Signature-256",
+            "value": "sha256=correct-signature"
+          },
+          {
+            "key": "X-GitHub-Event",
+            "value": "push"
+          },
+          {
+            "key": "X-GitHub-Delivery",
+            "value": "test-delivery-009"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{invalid json"
+        },
+        "url": {
+          "raw": "http://localhost:8889/actuator/webhook",
+          "host": ["localhost"],
+          "path": ["actuator", "webhook"]
+        }
+      }
+    },
+    {
+      "name": "10 - Empty Commits",
+      "description": "Test webhook with empty commits list (triggers global refresh)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Hub-Signature-256",
+            "value": "sha256=correct-signature"
+          },
+          {
+            "key": "X-GitHub-Event",
+            "value": "push"
+          },
+          {
+            "key": "X-GitHub-Delivery",
+            "value": "test-delivery-010"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"repository\":{\"full_name\":\"user/citicore-config\"},\"ref\":\"refs/heads/main\",\"commits\":[]}"
+        },
+        "url": {
+          "raw": "http://localhost:8889/actuator/webhook",
+          "host": ["localhost"],
+          "path": ["actuator", "webhook"]
+        }
+      }
+    },
+    {
+      "name": "11 - Unrelated Documentation Change",
+      "description": "Test webhook with unrelated file change (triggers global refresh)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Hub-Signature-256",
+            "value": "sha256=correct-signature"
+          },
+          {
+            "key": "X-GitHub-Event",
+            "value": "push"
+          },
+          {
+            "key": "X-GitHub-Delivery",
+            "value": "test-delivery-011"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"repository\":{\"full_name\":\"user/citicore-config\"},\"ref\":\"refs/heads/main\",\"commits\":[{\"added\":[\"README.md\"],\"modified\":[],\"removed\":[]}]}"
+        },
+        "url": {
+          "raw": "http://localhost:8889/actuator/webhook",
+          "host": ["localhost"],
+          "path": ["actuator", "webhook"]
+        }
+      }
+    },
+    {
+      "name": "12 - Auth Service Config Change",
+      "description": "Test webhook with auth service configuration change (targeted refresh)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Hub-Signature-256",
+            "value": "sha256=correct-signature"
+          },
+          {
+            "key": "X-GitHub-Event",
+            "value": "push"
+          },
+          {
+            "key": "X-GitHub-Delivery",
+            "value": "test-delivery-012"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"repository\":{\"full_name\":\"user/citicore-config\"},\"ref\":\"refs/heads/main\",\"commits\":[{\"added\":[\"auth-service/application-local.yml\"],\"modified\":[],\"removed\":[]}]}"
+        },
+        "url": {
+          "raw": "http://localhost:8889/actuator/webhook",
+          "host": ["localhost"],
+          "path": ["actuator", "webhook"]
+        }
+      }
+    },
+    {
+      "name": "13 - Shared Configuration Change",
+      "description": "Test webhook with shared config change (global refresh)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Hub-Signature-256",
+            "value": "sha256=correct-signature"
+          },
+          {
+            "key": "X-GitHub-Event",
+            "value": "push"
+          },
+          {
+            "key": "X-GitHub-Delivery",
+            "value": "test-delivery-013"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"repository\":{\"full_name\":\"user/citicore-config\"},\"ref\":\"refs/heads/main\",\"commits\":[{\"added\":[\"application.yml\"],\"modified\":[],\"removed\":[]}]}"
+        },
+        "url": {
+          "raw": "http://localhost:8889/actuator/webhook",
+          "host": ["localhost"],
+          "path": ["actuator", "webhook"]
+        }
+      }
+    },
+    {
+      "name": "14 - Duplicate Delivery (Idempotent)",
+      "description": "Test that duplicate deliveries are idempotent (same deliveryId returns 200)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Hub-Signature-256",
+            "value": "sha256=correct-signature"
+          },
+          {
+            "key": "X-GitHub-Event",
+            "value": "push"
+          },
+          {
+            "key": "X-GitHub-Delivery",
+            "value": "duplicate-delivery-001"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"repository\":{\"full_name\":\"user/citicore-config\"},\"ref\":\"refs/heads/main\",\"commits\":[]}"
+        },
+        "url": {
+          "raw": "http://localhost:8889/actuator/webhook",
+          "host": ["localhost"],
+          "path": ["actuator", "webhook"]
+        }
+      }
+    },
+    {
+      "name": "15 - Reverse Proxy Security Tests",
+      "description": "Test that the reverse proxy blocks restricted actuator endpoints",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Hub-Signature-256",
+            "value": "sha256=test-signature"
+          },
+          {
+            "key": "X-GitHub-Event",
+            "value": "push"
+          },
+          {
+            "key": "X-GitHub-Delivery",
+            "value": "test-delivery-proxy"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"repository\":{\"full_name\":\"user/citicore-config\"},\"ref\":\"refs/heads/main\",\"commits\":[]}"
+        },
+        "url": {
+          "raw": "http://localhost:8889/actuator/health",
+          "host": ["localhost"],
+          "path": ["actuator", "health"]
+        }
+      }
+    },
+    {
+      "name": "16 - Public Tunnel Verification",
+      "description": "Verify webhook endpoint through Cloudflare Tunnel public URL",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Hub-Signature-256",
+            "value": "sha256=test-signature"
+          },
+          {
+            "key": "X-GitHub-Event",
+            "value": "push"
+          },
+          {
+            "key": "X-GitHub-Delivery",
+            "value": "test-delivery-public"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"repository\":{\"full_name\":\"user/citicore-config\"},\"ref\":\"refs/heads/main\",\"commits\":[]}"
+        },
+        "url": {
+          "raw": "https://<cloudflare-tunnel-host>/actuator/webhook",
+          "host": ["<cloudflare-tunnel-host>"],
+          "path": ["actuator", "webhook"]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "webhook_secret",
+      "value": "",
+      "type": "string",
+      "description": "GitHub webhook HMAC-SHA256 secret. Must match CONFIG_WEBHOOK_SECRET in application."
+    },
+    {
+      "key": "webhook_repository",
+      "value": "citicore-config",
+      "type": "string",
+      "description": "Expected GitHub repository name (format: owner/repo)"
+    },
+    {
+      "key": "webhook_branch",
+      "value": "main",
+      "type": "string",
+      "description": "Expected branch for configuration changes"
+    },
+    {
+      "key": "webhook_delivery_id",
+      "value": "",
+      "type": "string",
+      "description": "X-GitHub-Delivery header value"
+    }
+  ]
+}
