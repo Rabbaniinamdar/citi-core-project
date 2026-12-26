@@ -1,0 +1,1139 @@
+# CitiCore Banking Platform - Native Local Development Guide
+
+## Document Information
+
+| Field | Value |
+|-------|-------|
+| **Document Title** | CitiCore Local Development Guide |
+| **Version** | 2.0 |
+| **Status** | Final - Native Local (No Docker) |
+| **Classification** | Internal - Confidential |
+| **Author** | Architecture Team |
+| **Reviewers** | Engineering Lead, DevOps Lead |
+| **Last Updated** | 2026-12-14 |
+
+---
+
+## Table of Contents
+
+1. [Prerequisites](#1-prerequisites)
+2. [Quick Start](#2-quick-start)
+3. [Environment Configuration](#3-environment-configuration)
+4. [Infrastructure Services](#4-infrastructure-services)
+5. [Running Microservices](#5-running-microservices)
+6. [Development Workflows](#6-development-workflows)
+7. [Testing](#7-testing)
+8. [Debugging](#8-debugging)
+9. [Troubleshooting](#9-troubleshooting)
+10. [Reset Procedures](#10-reset-procedures)
+11. [IDE Integration](#11-ide-integration)
+12. [Common Commands Reference](#12-common-commands-reference)
+
+---
+
+## 1. Prerequisites
+
+### 1.1 Required Software (Native — No Docker Required)
+
+| Tool | Minimum Version | Installation |
+|------|-----------------|--------------|
+| **Java** | 17 (LTS) | <https://adoptium.net/temurin/releases/> |
+| **Maven** | 3.9+ | <https://maven.apache.org/download.cgi> |
+| **Git** | 2.40+ | <https://git-scm.com/downloads> |
+| **IntelliJ IDEA** | 2023.3+ | <https://www.jetbrains.com/idea/> |
+| **WSL2** | Included with Windows 11 | Optional: for Ubuntu-based tools |
+| **Cloudflared** | Latest | <https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-cli/> |
+| **MySQL Community Server** | 8.0+ | Native Windows installer or WSL2 |
+| **Kafka** | 3.8+ | Native Windows or WSL2 |
+| **Redis** | 7+ | Native Windows or WSL2 |
+| **MinIO** | 2024+ | Native Windows or WSL2 |
+| **ClamAV** | 1.0+ | Native Windows service |
+| **Mailpit** | Latest | Native Go binary |
+
+### 1.2 System Requirements
+
+| Resource | Minimum | Recommended |
+|----------|---------|-------------|
+| **RAM** | 8 GB | 16 GB+ |
+| **CPU** | 4 cores | 8+ cores |
+| **Disk** | 20 GB free | 50 GB+ free |
+| **OS** | Windows 10/11, macOS, Linux | Any |
+
+### 1.3 Verify Installation
+
+```powershell
+# Java version
+java -version
+
+# Maven version
+mvn -version
+
+# Git version
+git --version
+
+# Cloudflare tunnel version
+cloudflared --version
+
+# MySQL client
+mysql --version
+
+# Kafka (if installed as service)
+# kafka-topics.sh --version
+
+# Redis client
+redis-cli ping
+
+# MinIO client (mc)
+mc --version
+```
+
+---
+
+## 2. Quick Start (Native Local — No Docker Required)
+
+### 2.1 Clone Repository
+
+```powershell
+git clone <repository-url>
+cd CitiCoreProject
+```
+
+### 2.2 Configure Environment
+
+```powershell
+# Copy template (DO NOT commit actual credentials)
+cp .env.example .env.local
+
+# Edit with your values (at minimum: JWT_SECRET, DB passwords)
+notepad .env.local
+```
+
+### 2.3 Start Infrastructure Services (Native)
+
+```powershell
+# Start MySQL
+# Option A: Windows native
+net start citicore-mysql
+
+# Option B: WSL2 Ubuntu
+# wsl -u citicore bash -c 'mysqld_safe --user=citicore &'
+
+# Start Kafka
+# Option A: Windows native service
+# net start kafka
+
+# Option B: WSL2
+# wsl -u citicore bash -c 'kafka-server-start /etc/kafka/kappa.properties &'
+
+# Start Redis
+# Option A: Windows native
+# redis-server --daemonize yes
+
+# Option B: WSL2
+# wsl -u citicore bash -c 'redis-server --daemonize yes &'
+
+# Start MinIO
+# Option A: Windows native
+minio server --console-address ":9001" /data
+
+# Option B: WSL2
+# wsl -u citicore bash -c 'minio server /data --console-address ":9001" &'
+
+# Start ClamAV
+# Option A: Windows service
+net start clamav
+
+# Option B: WSL2
+# wsl -u citicore bash -c 'clamsd &'
+
+# Start Mailpit
+mailpit --smtp-port 1025 --http-port 8025
+
+# Verify all services are running
+# MySQL: mysqladmin ping -u root -p
+# Kafka: docker exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list  (or native equivalent)
+# Redis: redis-cli ping
+# MinIO: open http://localhost:9001 (minioadmin/changeme)
+# Mailpit: open http://localhost:8025
+```
+
+### 2.4 Start Eureka Server from IDE
+
+```powershell
+# 1. Import project in IntelliJ
+# File → Open → Select pom.xml → Open as Project
+
+# 2. Configure SDK: File → Project Structure → SDK → Java 17
+
+# 3. Run Configuration for Eureka Server:
+# Main class: com.citicore.eureka.EurekaServerApplication
+# VM options: -Dspring.profiles.active=local
+# Working directory: $MODULE_WORKING_DIR$
+# Use classpath of module: eureka-server
+```
+
+### 2.5 Start Config Server from IDE
+
+```powershell
+# Run Configuration for Config Server:
+# Main class: com.citicore.config.ConfigServerApplication
+# VM options: -Dspring.profiles.active=local,git -Dspring.config.import=optional:configserver:http://localhost:8888
+# Environment variables: Load from .env.local
+# Working directory: $MODULE_WORKING_DIR$
+# Use classpath of module: config-service
+```
+
+### 2.6 Start Microservices from IDE
+
+```powershell
+# Auth Service:
+# Main class: com.citicore.auth.AuthApplication
+# VM options: -Dspring.profiles.active=local -Dspring.config.import=optional:configserver:http://localhost:8888
+# Environment variables: Load from .env.local
+
+# User Service:
+# Main class: com.citicore.user.UserApplication
+# VM options: -Dspring.profiles.active=local -Dspring.config.import=optional:configserver:http://localhost:8888
+
+# Account Service:
+# Main class: com.citicore.account.AccountApplication
+# VM options: -Dspring.profiles.active=local -Dspring.config.import=optional:configserver:http://localhost:8888
+
+# Transaction Service:
+# Main class: com.citicore.transaction.TransactionApplication
+# VM options: -Dspring.profiles.active=local -Dspring.config.import=optional:configserver:http://localhost:8888
+
+# Notification Service:
+# Main class: com.citicore.notification.NotificationApplication
+# VM options: -Dspring.profiles.active=local -Dspring.config.import=optional:configserver:http://localhost:8888
+```
+
+### 2.7 Verify Deployment
+
+```powershell
+# Check API Gateway health
+curl http://localhost:8080/actuator/health
+
+# Check individual services
+curl http://localhost:8081/actuator/health  # Auth
+curl http://localhost:8082/actuator/health  # User
+curl http://localhost:8083/actuator/health  # Account
+curl http://localhost:8084/actuator/health  # Transaction
+curl http://localhost:8085/actuator/health  # Notification
+
+# Check Eureka dashboard
+open http://localhost:8761
+
+# Check Mailpit UI
+open http://localhost:8025
+
+# Check Config Server health
+curl http://localhost:8888/actuator/health
+```
+
+### 2.8 Run a Complete Workflow
+
+```powershell
+# 1. Register a customer
+curl -X POST http://localhost:8080/api/v1/auth/register `
+  -H "Content-Type: application/json" `
+  -d '{"email":"dev@test.com","password":"SecurePass123!","phone":"+15551234567"}'
+
+# 2. Verify email (check Mailpit at http://localhost:8025 for OTP)
+curl -X POST http://localhost:8080/api/v1/auth/verify `
+  -H "Content-Type: application/json" `
+  -d '{"email":"dev@test.com","code":"123456"}'
+
+# 3. Login (without MFA enabled)
+$token = curl -s -X POST http://localhost:8080/api/v1/auth/login `
+  -H "Content-Type: application/json" `
+  -d '{"email":"dev@test.com","password":"SecurePass123!"}' | jq -r .accessToken
+
+# 4. Complete profile
+curl -X POST http://localhost:8080/api/v1/users/profile `
+  -H "Authorization: Bearer $token" `
+  -H "Content-Type: application/json" `
+  -d '{"firstName":"Dev","lastName":"User","phoneNumber":"+15551234567","address":"123 Dev St"}'
+
+# 5. Enable Email OTP MFA (optional)
+curl -X POST http://localhost:8080/api/v1/auth/mfa/enable `
+  -H "Authorization: Bearer $token"
+
+# 6. Login with MFA (after enabling MFA)
+# First login returns challenge
+$loginResponse = curl -s -X POST http://localhost:8080/api/v1/auth/login `
+  -H "Content-Type: application/json" `
+  -d '{"email":"dev@test.com","password":"SecurePass123!"}'
+
+# Extract challengeId from response
+$challengeId = echo $loginResponse | jq -r .challengeId
+
+# Check Mailpit at http://localhost:8025 for 6-digit OTP, then verify
+curl -X POST http://localhost:8080/api/v1/auth/mfa/verify-challenge `
+  -H "Content-Type: application/json" `
+  -d "{\"challengeId\":\"$challengeId\",\"otpCode\":\"123456\"}"
+
+# 7. Disable MFA (optional - two-step challenge flow)
+# Step 1: Initiate disable - returns challengeId and sends OTP
+$disableResponse = curl -s -X POST http://localhost:8080/api/v1/auth/mfa/disable/initiate `
+  -H "Authorization: Bearer $token"
+
+$disableChallengeId = echo $disableResponse | jq -r .challengeId
+
+# Check Mailpit at http://localhost:8025 for 6-digit OTP, then verify
+curl -X POST http://localhost:8080/api/v1/auth/mfa/disable `
+  -H "Authorization: Bearer $token" `
+  -H "Content-Type: application/json" `
+  -d "{\"challengeId\":\"$disableChallengeId\",\"otpCode\":\"123456\"}"
+
+# 8. Upload KYC documents (use sample files in ./test-data/kyc/)
+# 9. Submit KYC for review
+# 10. As KYC Officer: review and recommend
+# 11. As KYC Manager: approve
+# 12. Create account
+# 13. Transfer funds
+```
+
+---
+
+## 3. Environment Configuration
+
+### 3.1 .env.local Structure
+
+Create `.env.local` from `.env.example`:
+
+```powershell
+# ============================================================
+# CitiCore Local Development Environment Configuration
+# ============================================================
+# THIS FILE IS GITIGNORED - NEVER COMMIT ACTUAL CREDENTIALS
+# ============================================================
+
+# --- Spring Profiles ----------------------------------------------------------
+SPRING_PROFILES_ACTIVE=local,git
+
+# --- Config Server ------------------------------------------------------------
+CONFIG_SERVER_URL=http://localhost:8888
+
+# --- Service Discovery --------------------------------------------------------
+EUREKA_SERVER_URL=http://localhost:8761/eureka
+
+# --- Kafka (EXTERNAL listener for local Java apps) ----------------------------
+KAFKA_BOOTSTRAP_SERVERS=localhost:9092
+KAFKA_BROKERS=localhost:9092
+
+# --- Database -----------------------------------------------------------------
+MYSQL_HOST=localhost
+MYSQL_PORT=3306
+DB_USERNAME=root
+DB_PASSWORD=root
+DB_NAME=citicore
+
+# --- Redis --------------------------------------------------------------------
+REDIS_HOST=localhost
+REDIS_PORT=6379
+
+# --- MinIO --------------------------------------------------------------------
+MINIO_ENDPOINT=http://localhost:9000
+MINIO_ROOT_USER=minioadmin
+MINIO_ROOT_PASSWORD=minioadmin
+
+# --- Mailpit ------------------------------------------------------------------
+MAIL_HOST=localhost
+MAIL_PORT=1025
+MAIL_USERNAME=test
+MAIL_PASSWORD=test
+
+# --- ClamAV -------------------------------------------------------------------
+CLAMAV_HOST=localhost
+CLAMAV_PORT=3310
+
+# --- Security -----------------------------------------------------------------
+
+# --- AWS / S3 (for local MinIO compatibility) ---------------------------------
+AWS_REGION=us-east-1
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+S3_BUCKET=citicore-kyc-docs
+
+# --- Config Server Git (for git profile) --------------------------------------
+CONFIG_GIT_URI=https://github.com/Rabbaniinamdar/citicore-config.git
+CONFIG_GIT_USERNAME=rabbaniinamdar
+CONFIG_GIT_TOKEN=
+CONFIG_GIT_LABEL=main
+
+# --- Service-specific DB Hosts (default to localhost for local) ---------------
+AUTH_DB_HOST=localhost
+USER_DB_HOST=localhost
+TRANSACTION_DB_HOST=localhost
+ACCOUNT_DB_HOST=localhost
+
+# --- Database Pool Settings ---------------------------------------------------
+DB_POOL_MIN_IDLE=5
+DB_POOL_MAX_SIZE=20
+
+# --- Tracing ------------------------------------------------------------------
+TRACING_SAMPLING_PROBABILITY=0.1
+
+# --- Redis SSL ----------------------------------------------------------------
+REDIS_SSL_ENABLED=false
+
+ZIPKIN_ENDPOINT=http://localhost:9411/api/v2/spans
+
+CONFIG_WEBHOOK_SECRET=
+CONFIG_WEBHOOK_REPOSITORY=citicore-config
+CONFIG_WEBHOOK_BRANCH=main
+```
+
+### 3.2 Profile-Specific Configuration
+
+The application uses Spring profiles to select configuration:
+
+| Profile | Config File | Active When |
+|---------|-------------|-------------|
+| `local` | `application-local.yml` | Native local development |
+| `test` | `application-test.yml` | CI / Testcontainers |
+| `staging` | `application-staging.yml` | AWS Staging |
+| `prod` | `application-prod.yml` | AWS Production |
+
+**Key Local Overrides (`application-local.yml`):**
+
+```yaml
+spring:
+  profiles:
+    active: local
+  cloud:
+    kubernetes:
+      discovery:
+        enabled: false
+  eureka:
+    client:
+      service-url:
+        defaultZone: http://localhost:8761/eureka
+      register-with-eureka: true
+      fetch-registry: true
+    instance:
+      prefer-ip-address: true
+      lease-renewal-interval-in-seconds: 10
+
+# Local Kafka (PLAINTEXT)
+spring:
+  kafka:
+    bootstrap-servers: kafka:9092
+    security:
+      protocol: PLAINTEXT
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+# Local MinIO
+aws:
+  s3:
+    endpoint: http://minio:9000
+    region: us-east-1
+    path-style-access: true
+    credentials:
+      access-key: ${MINIO_ROOT_USER}
+      secret-key: ${MINIO_ROOT_PASSWORD}
+
+# Local Email (Mailpit)
+spring:
+  mail:
+    host: mailpit
+    port: 1025
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+
+# Local Database (no TLS)
+spring:
+  datasource:
+    url: jdbc:mysql://mysql:3306/${spring.application.name}?useSSL=false&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+# Local Redis (no TLS)
+spring:
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      ssl:
+        enabled: false
+
+# KYC Mock Provider
+kyc:
+  provider: mock
+  mock:
+    default-verdict: VERIFIED
+    latency-ms: 100
+```
+
+### 3.3 Start-CitiCoreInfra.ps1 Script
+
+The existing `Start-CitiCoreInfra.ps1` script provides an alternative way to start infrastructure. Review and update as needed for native Windows/WSL2 setup.
+
+---
+
+## 4. Infrastructure Services
+
+### 4.1 Service Endpoints (Native Local)
+
+| Service | Internal URL | External URL | Purpose |
+|---------|--------------|--------------|---------|
+| **MySQL** | `localhost:3306` | `localhost:3306` | Primary database |
+| **Redis** | `localhost:6379` | `localhost:6379` | Caching & sessions |
+| **Kafka** | `localhost:9092` | `localhost:9092` | Event streaming |
+| **MinIO** | `localhost:9000` | `localhost:9000` | Object storage |
+| **MinIO Console** | `localhost:9001` | `localhost:9001` | S3 management UI |
+| **ClamAV** | `localhost:3310` | `localhost:3310` | Malware scanning |
+| **Mailpit SMTP** | `localhost:1025` | `localhost:1025` | Email capture |
+| **Mailpit UI** | `localhost:8025` | `localhost:8025` | Email viewing |
+| **Eureka** | `localhost:8761` | `localhost:8761` | Service registry |
+| **Config Server** | `localhost:8888` | `localhost:8888` | Centralized config |
+| **Zipkin** | `localhost:9411` | `localhost:9411` | Distributed tracing |
+
+### 4.2 Service Dependencies
+
+```mermaid
+graph TB
+    MYSQL[(MySQL)] --> AUTH
+    MYSQL --> USER
+    MYSQL --> KYC
+    MYSQL --> ACCOUNT
+    MYSQL --> TXN
+    
+    REDIS[(Redis)] --> ACCOUNT
+    REDIS --> GATEWAY
+    
+    KAFKA[Kafka] --> AUTH
+    KAFKA --> USER
+    KAFKA --> KYC
+    KAFKA --> ACCOUNT
+    KAFKA --> TXN
+    KAFKA --> NOTIF
+    
+    MINIO[(MinIO)] --> USER
+    MINIO --> KYC
+    
+    CLAMAV[ClamAV] --> USER
+    
+    MAILPIT[Mailpit] --> AUTH
+    MAILPIT --> NOTIF
+    
+    EUREKA[Eureka] --> ALL_SERVICES[All Services]
+    CONFIG[Config Server] --> ALL_SERVICES
+    
+    GATEWAY[API Gateway] --> AUTH
+    GATEWAY --> USER
+    GATEWAY --> KYC
+    GATEWAY --> ACCOUNT
+    GATEWAY --> TXN
+    GATEWAY --> NOTIF
+```
+
+### 4.3 Health Check Commands
+
+```powershell
+# Check all services
+mysqladmin ping -u root -p
+
+# Check specific service health
+curl -f http://localhost:8761/actuator/health      # Eureka
+curl -f http://localhost:8888/actuator/health     # Config Server
+curl -f http://localhost:8080/actuator/health     # Gateway
+curl -f http://localhost:8081/actuator/health     # Auth
+curl -f http://localhost:8082/actuator/health     # User
+curl -f http://localhost:8083/actuator/health     # Account
+curl -f http://localhost:8084/actuator/health     # Transaction
+curl -f http://localhost:8085/actuator/health     # Notification
+
+# Check Mailpit UI
+open http://localhost:8025
+
+# Check MinIO console
+open http://localhost:9001
+```
+
+---
+
+## 5. Running Microservices
+
+### 5.1 Via IDE (Recommended for Development)
+
+1. **Import Project**: File → Open → Select `pom.xml` → Open as Project
+2. **Configure SDK**: File → Project Structure → SDK → Java 17
+3. **Run Configurations**: Create Spring Boot run configurations for each service as described in Section 2.6-2.7
+
+### 5.2 Service Startup Sequence
+
+1. Start MySQL
+2. Start Kafka
+3. Start Redis
+4. Start MinIO
+5. Start ClamAV
+6. Start Mailpit
+7. Start Eureka Server from IDE
+8. Start Config Server from IDE
+9. Start microservices in any order from IDE
+
+### 5.3 Hot Reloading
+
+For faster development cycles, each service supports Spring Boot DevTools. When running from IDE, changes to source files are automatically picked up without restart.
+
+---
+
+## 6. Development Workflows
+
+### 6.1 Feature Branch Workflow
+
+```powershell
+# 1. Create feature branch
+git checkout main
+git pull origin main
+git checkout -b feature/KYC-123-add-document-validation
+
+# 2. Make changes
+# ... edit code ...
+
+# 3. Run local tests
+./mvnw test -pl auth-service -Dspring.profiles.active=local
+
+# 4. Commit with conventional commits
+git add .
+git commit -m "feat(kyc): add document validation for PAN cards"
+
+# 5. Push and create PR
+git push origin feature/KYC-123-add-document-validation
+# Create PR on GitHub
+```
+
+### 6.2 Database Changes (Flyway)
+
+```powershell
+# 1. Create Flyway migration
+# File: auth-service/src/main/resources/db/migration/V5__add_login_attempts.sql
+
+# 2. Test locally
+./mvnw flyway:migrate -pl auth-service -Dspring.profiles.active=local
+
+# 3. Verify migration applied
+./mvnw flyway:info -pl auth-service -Dspring.profiles.active=local
+
+# 4. Reset database if needed
+docker compose down -v mysql    # or native equivalent
+# or manually reset MySQL
+```
+
+### 6.3 Kafka Topic Management
+
+```powershell
+# List topics
+kafka-topics.sh --bootstrap-server localhost:9092 --list
+
+# Create topic manually
+kafka-topics.sh \
+  --bootstrap-server localhost:9092 \
+  --create --topic custom-topic \
+  --partitions 3 --replication-factor 1
+
+# View messages
+kafka-console-consumer.sh \
+  --bootstrap-server localhost:9092 \
+  --topic kyc-case-topic \
+  --from-beginning \
+  --max-messages 10
+
+# Produce test message
+echo '{"eventId":"test","caseId":"KYC-001"}' | \
+  kafka-console-producer.sh \
+  --bootstrap-server localhost:9092 \
+  --topic kyc-case-topic
+```
+
+### 6.4 Working with MinIO
+
+```powershell
+# Access MinIO console
+open http://localhost:9001
+# Login: minioadmin / changeme
+
+# Using mc CLI (if installed locally)
+mc alias set local http://localhost:9000 minioadmin changeme
+mc ls local/citicore-kyc-quarantine
+
+# Generate presigned URL for testing
+mc share download local/citicore-kyc-clean/test.pdf
+```
+
+### 6.5 Development Workflows Summary
+
+- **Feature Branch**: Git flow with conventional commits
+- **Database Changes**: Flyway migrations with `./mvnw flyway:migrate`
+- **Kafka Topics**: Created automatically by services, managed via admin tools
+- **MinIO**: Access via console at http://localhost:9001, mc CLI for CLI operations
+- **Mailpit**: OTP emails captured at http://localhost:8025
+
+---
+
+## 7. Testing
+
+### 7.1 Unit Tests
+
+```powershell
+# Run all unit tests
+./mvnw test
+
+# Run for specific module
+./mvnw test -pl auth-service -Dspring.profiles.active=local
+
+# Run with coverage
+./mvnw test jacoco:report
+
+# View coverage report
+open target/site/jacoco/index.html
+```
+
+### 7.2 Integration Tests
+
+```powershell
+# Run integration tests (requires infrastructure running)
+./mvnw verify -Dspring.profiles.active=local
+
+# Run specific integration test
+./mvnw test -pl auth-service -Dtest=AuthIntegrationTest
+```
+
+### 7.3 End-to-End Tests
+
+```powershell
+# Run E2E tests against local stack
+./mvnw test -Dtest=*E2ETest -Dspring.profiles.active=local
+
+# Or use Postman/Newman
+newman run postman/CitiCore-API.postman_collection.json \
+  -e postman/CitiCore-Local.postman_environment.json
+```
+
+### 7.4 OTP Testing Through Mailpit
+
+```powershell
+# Access Mailpit UI at http://localhost:8025
+# View latest email for synthetic OTP
+# Extract 6-digit OTP code from email body
+# Use in auth/mfa/verify-challenge endpoint
+
+# Mailpit API endpoints:
+# GET http://localhost:8025/email/latest   # Get latest email
+# GET http://localhost:8025/email         # List all emails
+# DELETE http://localhost:8025/email/{id} # Delete email
+```
+
+---
+
+## 8. Debugging
+
+### 8.1 Remote Debugging
+
+Each service exposes debug port when configured:
+
+| Service | Debug Port |
+|---------|------------|
+| Auth Service | 5005 |
+| User Service | 5006 |
+| KYC Workflow | 5007 |
+| Account Service | 5008 |
+| Transaction Service | 5009 |
+| Notification Service | 5010 |
+| API Gateway | 5011 |
+
+**IntelliJ Remote Debug Config:**
+- Type: Remote JVM Debug
+- Host: localhost
+- Port: 5005 (for Auth Service)
+- Use module classpath: auth-service
+
+### 8.2 Log Analysis
+
+```powershell
+# View service logs
+# For IDE-run services, check console output
+# For Docker, use docker compose logs
+
+docker compose logs -f auth-service --tail=100
+
+# Search logs
+docker compose logs auth-service 2>&1 | grep -i error
+
+# Follow logs with timestamps
+docker compose logs -f -t auth-service
+
+# Export logs
+docker compose logs auth-service > auth-service.log
+```
+
+### 8.3 Database Debugging
+
+```powershell
+# Connect to MySQL
+mysql -h localhost -P 3306 -u citicore_user -p citicore_authdb
+
+# Common queries
+SELECT * FROM users WHERE email = 'dev@test.com';
+SELECT * FROM flyway_schema_history ORDER BY installed_rank;
+
+# Check KYC status
+SELECT * FROM kyc_cases WHERE auth_user_id = 1;
+```
+
+### 8.4 Kafka Debugging
+
+```powershell
+# List consumer groups
+kafka-consumer-groups.sh --bootstrap-server localhost:9092 --list
+
+# Describe consumer group
+kafka-consumer-groups.sh \
+  --bootstrap-server localhost:9092 \
+  --group citicore-transaction-service --describe
+
+# Check topic lag
+kafka-consumer-groups.sh \
+  --bootstrap-server localhost:9092 \
+  --group citicore-transaction-service --describe \
+  | grep -E "topic|lag"
+```
+
+### 8.5 Distributed Tracing
+
+1. Open Jaeger UI: `http://localhost:16686`
+2. Select service from dropdown
+3. Click "Find Traces"
+4. Click trace to see span details
+5. Look for error spans (red)
+
+### 8.6 Metrics & Dashboards
+
+1. Open Grafana: `http://localhost:3000` (admin/admin)
+2. Import CitiCore dashboards (JSON in `grafana/dashboards/`)
+3. Key dashboards:
+   - **System Overview**: Request rate, error rate, latency
+   - **Service Deep Dive**: Per-service RED metrics
+   - **KYC Workflow**: Case throughput, SLA compliance
+   - **Saga Monitor**: Transfer success/failure rates
+   - **JVM Metrics**: Memory, GC, threads
+
+---
+
+## 9. Troubleshooting
+
+### 9.1 Common Issues
+
+| Issue | Symptoms | Resolution |
+|-------|----------|------------|
+| **Service won't start** | Process exits immediately | Check logs: `docker compose logs <service>` or Java app console output |
+| **Database connection failed** | `Communications link failure` | Verify MySQL is running; check credentials in `.env.local` |
+| **Kafka connection refused** | `Connection to localhost:9092 failed` | Verify Kafka is running on port 9092 |
+| **Eureka registration fails** | Service not in Eureka dashboard | Check `eureka.client.service-url.defaultZone` |
+| **Config Server not loading** | Properties not found | Verify `SPRING_CONFIG_IMPORT` and Config Server health |
+| **Port already in use** | `BindException: Address already in use` | Change host port or ensure no conflicting service |
+| **Out of memory** | Container/OOM killed | Increase IDE memory settings |
+| **ClamAV scan fails** | Connection refused | Verify ClamAV healthy: check service is running |
+| **Mailpit not capturing emails** | No emails shown | Verify Mailpit running at http://localhost:8025 |
+
+### 9.2 Service-Specific Issues
+
+#### Auth Service
+- **JWT_SECRET too short**: Must be ≥ 32 characters
+- **MFA not working**: Check email delivery (Mailpit at http://localhost:8025) and OTP expiry (5 min)
+- **Webhook signature validation**: Verify CONFIG_WEBHOOK_SECRET in .env.local
+
+#### User Service
+- **S3 upload fails**: Verify MinIO credentials and bucket existence
+- **KYC submit fails**: Check Kafka connectivity and KYC Workflow Service health
+
+#### Account Service
+- **Balance query slow**: Check Redis connectivity and cache hit rate
+- **Transfer fails**: Verify KYC status via Feign call to KYC Workflow Service
+
+#### Transaction Service
+- **Saga stuck**: Check Kafka consumer lag; verify outbox publisher
+- **Idempotency conflict**: Check `idempotency_keys` table
+
+### 9.3 Reset Procedures
+
+```powershell
+# Soft reset (keep volumes)
+# Stop and restart all services
+./mvnw spring-boot:run -pl . -Druns.startup.mode=default  # or restart IDE
+
+# Hard reset (destroy data - MySQL only)
+# Stop MySQL
+net stop citicore-mysql
+
+# Start fresh
+net start citicore-mysql
+
+# Reset database only
+mysql -u root -p -e "
+DROP DATABASE IF EXISTS citicore_authdb;
+CREATE DATABASE citicore_authdb;
+"
+
+# Reset Kafka topics
+kafka-topics.sh --bootstrap-server localhost:9092 --delete --topic <topic-name>
+kafka-topics.sh --bootstrap-server localhost:9092 --create --topic <topic-name> --partitions 3 --replication-factor 1
+
+# Reset MinIO (loses all uploaded files)
+# Delete objects via MinIO console or mc CLI
+mc rm -r local/citicore-kyc-quarantine/*
+mc rm -r local/citicore-kyc-clean/*
+
+# Full nuclear reset (all services)
+# Stop all native services
+net stop citicore-mysql
+# ... stop all others
+# Start fresh
+net start citicore-mysql
+# ... start all others
+```
+
+---
+
+## 10. Reset Procedures
+
+### 10.1 Complete Environment Reset
+
+```powershell
+# 1. Stop all containers and remove volumes
+# For native services, stop each service individually
+net stop citicore-mysql
+# ... stop kafka, redis, minio, clamav, mailpit
+
+# 2. Remove any orphaned data
+# Clear MySQL data directories if needed
+# Clear Kafka logs
+# Clear MinIO data
+
+# 3. Start fresh
+# Start all infrastructure services
+net start citicore-mysql
+# ... start all others
+
+# 4. Verify all healthy
+# Check each service health endpoint
+```
+
+### 10.2 Database-Only Reset
+
+```powershell
+# Option 1: Full DB reset
+# Stop MySQL
+net stop citicore-mysql
+
+# Start fresh
+net start citicore-mysql
+
+# Option 2: Selective schema reset
+mysql -u root -p -e "
+DROP DATABASE IF EXISTS citicore_authdb;
+CREATE DATABASE citicore_authdb;
+"
+
+# Option 3: Run Flyway repair
+./mvnw flyway:repair -pl auth-service -Dspring.profiles.active=local
+```
+
+### 10.3 Kafka Reset
+
+```powershell
+# Full Kafka reset
+# List existing topics
+kafka-topics.sh --bootstrap-server localhost:9092 --list
+
+# Delete all user topics
+kafka-topics.sh --bootstrap-server localhost:9092 --delete --topic kyc-case-topic
+kafka-topics.sh --bootstrap-server localhost:9092 --delete --topic transfer-topic
+
+# Start fresh
+# Restart Kafka service
+
+# Wait for health
+# Check topics are recreated
+```
+
+### 10.4 MinIO Reset
+
+```powershell
+# Full MinIO reset (loses all uploaded files)
+# Delete all objects via mc CLI
+mc rm -r local/citicore-kyc-quarantine/*
+mc rm -r local/citicore-kyc-clean/*
+
+# Start fresh
+# minio server --console-address ":9001" /data
+```
+
+### 10.5 Observability Stack Reset
+
+```powershell
+# Reset Prometheus/Grafana/Jaeger data
+# For native installations, clear data directories
+# Or reinstall observability services
+
+# Reset Jaeger
+# Clear Jaeger data directory or reinstall
+
+# Reset Grafana
+# Clear Grafana data directory or reinstall
+```
+
+---
+
+## 11. IDE Integration
+
+### 11.1 IntelliJ IDEA - Recommended Plugins
+
+| Plugin | Purpose |
+|--------|---------|
+| **Spring Boot** | Run/debug Spring Boot apps |
+| **Maven Helper** | Manage Maven dependencies |
+| **MySQL Database** | Browse MySQL |
+| **Kafka** | View topics/consumers |
+| **MinIO** | Manage object storage |
+| **GitToolBox** | Enhanced Git info |
+| **Rainbow Brackets** | Bracket matching |
+| **Key Promoter X** | Shortcut learning |
+
+### 11.2 IntelliJ Run Configuration Template
+
+Create a **Run Configuration Template** for Spring Boot services:
+
+1. Run → Edit Configurations → + → Spring Boot
+2. Name: `Local - <Service Name>`
+3. Main class: `<Service>MainApplication`
+4. Active profiles: `local`
+5. VM options:
+```
+-Dspring.config.import=optional:configserver:http://localhost:8888
+-Dspring.profiles.active=local
+-Deureka.client.service-url.defaultZone=http://localhost:8761/eureka
+-Dspring.cloud.kubernetes.discovery.enabled=false
+```
+6. Environment variables: Load from `.env.local`
+7. Working directory: `$MODULE_WORKING_DIR$`
+8. Use classpath of module: `<service-module>`
+9. **Before launch**: Build module + Build dependent modules
+
+### 11.3 MySQL Setup
+
+1. View → Tool Windows → Database
+2. + → Data Source → MySQL
+3. Host: `localhost`, Port: `3306`
+4. User: `citicore_user`, Password: from `.env.local`
+5. Database: `citicore_authdb` (or any schema)
+6. Test Connection → OK
+
+### 11.4 Kafka Tool Window
+
+1. View → Tool Windows → Kafka
+2. Connect to localhost:9092
+3. Manage topics, consumers, producers
+4. View messages, create topics
+
+### 11.5 MinIO Setup
+
+1. Open http://localhost:9001 in browser
+2. Login: minioadmin / changeme
+3. Manage buckets, upload/download files
+
+---
+
+## 12. Common Commands Reference
+
+### 12.1 MySQL
+
+```powershell
+# Connect
+mysql -h localhost -P 3306 -u citicore_user -p citicore_authdb
+
+# Common queries
+SHOW DATABASES;
+USE citicore_authdb;
+SHOW TABLES;
+SELECT * FROM users WHERE email = 'test@test.com';
+SELECT * FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 10;
+```
+
+### 12.2 Kafka
+
+```powershell
+# Topics
+kafka-topics.sh --bootstrap-server localhost:9092 --list
+kafka-topics.sh --bootstrap-server localhost:9092 --create --topic test --partitions 3 --replication-factor 1
+kafka-topics.sh --bootstrap-server localhost:9092 --describe --topic kyc-case-topic
+
+# Producer
+echo '{"key":"value"}' | kafka-console-producer.sh --bootstrap-server localhost:9092 --topic test-topic
+
+# Consumer
+kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic test-topic --from-beginning
+
+# Consumer Groups
+kafka-consumer-groups.sh --bootstrap-server localhost:9092 --list
+kafka-consumer-groups.sh --bootstrap-server localhost:9092 --group my-group --describe
+```
+
+### 12.3 Redis
+
+```powershell
+# Connect
+redis-cli ping
+
+# Common commands
+SET key value
+GET key
+DEL key
+KEYS *
+FLUSHDB
+```
+
+### 12.4 MinIO
+
+```powershell
+# mc CLI (if installed locally)
+mc alias set local http://localhost:9000 minioadmin changeme
+mc ls local/citicore-kyc-quarantine
+mc cp local/citicore-kyc-quarantine/test.pdf ~/Downloads/
+mc share download local/citicore-kyc-clean/test.pdf
+```
+
+### 12.5 Observability
+
+```powershell
+# Jaeger
+open http://localhost:16686
+
+# Grafana
+open http://localhost:3000 (admin/admin)
+
+# MySQL
+mysql -h localhost -P 3306 -u citicore_user -p
+```
+
+---
+
+## Document Control
+
+| Version | Date | Author | Changes |
+|---------|------|--------|---------|
+| 2.0 | 2026-12-14 | Architecture Team | Updated to native local development (no Docker required) |
+
+---
+
+**END OF DOCUMENT**
